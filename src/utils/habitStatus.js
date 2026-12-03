@@ -5,8 +5,8 @@ export const STORAGE_KEY = 'habit_tracker_a3_state_v1';
 export const PREFS_KEY = 'habit_tracker_a3_prefs_v1';
 
 export const STATUS_COLORS = {
-  done: '#15803d',   // Crisp emerald green for completed tick
-  missed: '#dc2626', // Crisp crimson red for not-completed cross
+  done: '#054a29',   // Deep thick forest green — high contrast over all pastel rainbow tracks
+  missed: '#b91c1c', // Deep crimson red — high contrast over all pastel tracks
 };
 
 export function getCheckStatus(value) {

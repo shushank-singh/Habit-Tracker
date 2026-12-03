@@ -901,12 +901,12 @@ body {
   flex-shrink: 0;
 }
 .stats-status-pill.is-done {
-  background: rgba(21, 128, 61, 0.12);
-  color: #15803d;
+  background: rgba(5, 74, 41, 0.12);
+  color: #054a29;
 }
 .stats-status-pill.is-missed {
-  background: rgba(220, 38, 38, 0.12);
-  color: #dc2626;
+  background: rgba(185, 28, 28, 0.12);
+  color: #b91c1c;
 }
 
 .stats-footer {
@@ -1127,10 +1127,10 @@ body {
   background: transparent;
 }
 .mob-day-pill.has-checks .mob-day-dot {
-  background: #15803d;
+  background: #054a29;
 }
 .mob-day-pill.has-missed .mob-day-dot {
-  background: #dc2626;
+  background: #b91c1c;
 }
 .mob-day-pill.is-active {
   background: #1D9589;

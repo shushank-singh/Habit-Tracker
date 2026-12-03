@@ -747,13 +747,14 @@ export default function HabitTrackerSheet({
                           className="pointer-events-none"
                         >
                           <path
-                            d="M -4.2 -0.6 L -1.1 3.6 L 5.0 -4.4"
+                            d="M -4.5 -0.4 L -1.2 3.8 L 5.2 -4.6"
                             pathLength="1"
                             fill="none"
                             stroke={STATUS_COLORS.done}
-                            strokeWidth="2.3"
+                            strokeWidth="2.8"
                             strokeLinecap="round"
                             strokeLinejoin="round"
+                            style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.8))' }}
                             className="anim-mark-draw"
                           />
                         </g>
@@ -765,13 +766,14 @@ export default function HabitTrackerSheet({
                           className="pointer-events-none"
                         >
                           <path
-                            d="M -3.6 -3.6 L 3.6 3.6 M 3.6 -3.6 L -3.6 3.6"
+                            d="M -3.8 -3.8 L 3.8 3.8 M 3.8 -3.8 L -3.8 3.8"
                             pathLength="1"
                             fill="none"
                             stroke={STATUS_COLORS.missed}
-                            strokeWidth="2.2"
+                            strokeWidth="2.6"
                             strokeLinecap="round"
                             strokeLinejoin="round"
+                            style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.8))' }}
                             className="anim-mark-draw"
                           />
                         </g>
@@ -954,11 +956,11 @@ export default function HabitTrackerSheet({
                       {weekStatus === 'done' && (
                         <path
                           key={`weekly-done-${rIdx}-${wIdx}`}
-                          d={`M ${cellX + 13} ${yTop + 12.5} L ${cellX + 17.5} ${yTop + 17.5} L ${cellX + 26.5} ${yTop + 7}`}
+                          d={`M ${cellX + 12.5} ${yTop + 12.5} L ${cellX + 17.5} ${yTop + 17.8} L ${cellX + 27} ${yTop + 6.5}`}
                           pathLength="1"
                           fill="none"
                           stroke={STATUS_COLORS.done}
-                          strokeWidth="2.3"
+                          strokeWidth="2.8"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           className="pointer-events-none anim-mark-draw"
@@ -971,7 +973,7 @@ export default function HabitTrackerSheet({
                           pathLength="1"
                           fill="none"
                           stroke={STATUS_COLORS.missed}
-                          strokeWidth="2.2"
+                          strokeWidth="2.6"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           className="pointer-events-none anim-mark-draw"
@@ -1084,11 +1086,11 @@ export default function HabitTrackerSheet({
                       {mStatus === 'done' && (
                         <path
                           key={`monthly-done-${rIdx}`}
-                          d={`M ${MONTHLY_COL_X + 13} ${yTop + 12.5} L ${MONTHLY_COL_X + 17.5} ${yTop + 17.5} L ${MONTHLY_COL_X + 26.5} ${yTop + 7}`}
+                          d={`M ${MONTHLY_COL_X + 12.5} ${yTop + 12.5} L ${MONTHLY_COL_X + 17.5} ${yTop + 17.8} L ${MONTHLY_COL_X + 27} ${yTop + 6.5}`}
                           pathLength="1"
                           fill="none"
                           stroke={STATUS_COLORS.done}
-                          strokeWidth="2.3"
+                          strokeWidth="2.8"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           className="pointer-events-none anim-mark-draw"
@@ -1101,7 +1103,7 @@ export default function HabitTrackerSheet({
                           pathLength="1"
                           fill="none"
                           stroke={STATUS_COLORS.missed}
-                          strokeWidth="2.2"
+                          strokeWidth="2.6"
                           strokeLinecap="round"
                           strokeLinejoin="round"
                           className="pointer-events-none anim-mark-draw"

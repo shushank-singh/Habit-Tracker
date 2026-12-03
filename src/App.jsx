@@ -139,10 +139,10 @@ export default function App() {
               <span className="status-text">
                 <strong>Day {hoveredCell.day}</strong> · {hoveredCell.habitName}
                 {hoveredCell.status === 'done' && (
-                  <span style={{ color: '#15803d', fontWeight: 700 }}> · Completed ✓</span>
+                  <span style={{ color: '#054a29', fontWeight: 700 }}> · Completed ✓</span>
                 )}
                 {hoveredCell.status === 'missed' && (
-                  <span style={{ color: '#dc2626', fontWeight: 700 }}> · Not completed ✕</span>
+                  <span style={{ color: '#b91c1c', fontWeight: 700 }}> · Not completed ✕</span>
                 )}
               </span>
             </>
