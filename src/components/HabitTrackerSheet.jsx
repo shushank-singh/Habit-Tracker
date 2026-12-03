@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
+import {
+  STATUS_COLORS,
+  getCheckStatus,
+  getNextCheckStatus,
+  getNextMonthlyStatus,
+} from '../utils/habitStatus';
 import confetti from 'canvas-confetti';
 
 // Saturated number square colors (1–10) matching Habit_Tracker_A3.pdf
@@ -214,7 +220,9 @@ export default function HabitTrackerSheet({
 
   const handleWheelCellClick = (habitIdx, day) => {
     const key = `${habitIdx}-${day}`;
-    const nextChecks = { ...state.checks, [key]: !state.checks[key] };
+    const prevStatus = getCheckStatus(state.checks?.[key]);
+    const nextVal = getNextCheckStatus(state.checks?.[key]);
+    const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);
 
@@ -222,9 +230,9 @@ export default function HabitTrackerSheet({
       .map((h, i) => (h.name.trim() ? i : null))
       .filter((i) => i !== null);
 
-    if (activeHabitIndices.length > 0 && !state.checks[key]) {
+    if (activeHabitIndices.length > 0 && prevStatus !== 'done' && nextVal === 'done') {
       const allDone = activeHabitIndices.every((i) =>
-        i === habitIdx ? true : nextChecks[`${i}-${day}`]
+        i === habitIdx ? true : getCheckStatus(nextChecks[`${i}-${day}`]) === 'done'
       );
       if (allDone) {
         playCelebrationSound(soundEnabled);
@@ -242,7 +250,7 @@ export default function HabitTrackerSheet({
     const updated = [...state.weeklyHabits];
     const current = updated[habitIdx] || { id: habitIdx + 1, name: '', weeks: [false, false, false, false, false] };
     const weeks = [...(current.weeks || [false, false, false, false, false])];
-    weeks[weekIdx] = !weeks[weekIdx];
+    weeks[weekIdx] = getNextCheckStatus(weeks[weekIdx]);
     updated[habitIdx] = { ...current, weeks };
     setState({ ...state, weeklyHabits: updated });
     playPenTickSound(soundEnabled);
@@ -251,7 +259,7 @@ export default function HabitTrackerSheet({
   const handleMonthlyStatusToggle = (habitIdx) => {
     const updated = [...state.monthlyHabits];
     const current = updated[habitIdx] || { id: habitIdx + 1, name: '', status: '' };
-    const nextStatus = current.status ? '' : '✓';
+    const nextStatus = getNextMonthlyStatus(current.status);
     updated[habitIdx] = { ...current, status: nextStatus };
     setState({ ...state, monthlyHabits: updated });
     playPenTickSound(soundEnabled);
@@ -699,8 +707,14 @@ export default function HabitTrackerSheet({
                   const rMid = (innerR + outerR) / 2;
                   const pos = polarToCartesian(CX, CY, rMid, midAngle);
                   const pathD = describeSector(CX, CY, innerR, outerR, startAngle, endAngle);
-                  const isChecked = Boolean(state.checks[`${hIdx}-${dayNum}`]);
+                  const cellStatus = getCheckStatus(state.checks?.[`${hIdx}-${dayNum}`]);
                   const habitTitle = state.dailyHabits[hIdx]?.name?.trim() || `Habit ${hIdx + 1}`;
+                  const titleHint =
+                    cellStatus === 'done'
+                      ? ' · Completed ✓ (click for ✕)'
+                      : cellStatus === 'missed'
+                      ? ' · Not completed ✕ (click to clear)'
+                      : ' (click for ✓)';
 
                   return (
                     <g
@@ -712,13 +726,13 @@ export default function HabitTrackerSheet({
                           day: dayNum,
                           habitNum: hIdx + 1,
                           habitName: habitTitle,
-                          checked: isChecked,
+                          status: cellStatus,
                           color: NUMBER_BOX_COLORS[hIdx],
                         })
                       }
                       onMouseLeave={() => onCellHover?.(null)}
                     >
-                      <title>{`Day ${dayNum} · ${habitTitle}${isChecked ? ' ✓' : ''}`}</title>
+                      <title>{`Day ${dayNum} · ${habitTitle}${titleHint}`}</title>
                       <path
                         d={pathD}
                         fill={color}
@@ -726,18 +740,39 @@ export default function HabitTrackerSheet({
                         strokeWidth="0.75"
                         className="wheel-cell-sector"
                       />
-                      {isChecked && (
+                      {cellStatus === 'done' && (
                         <g
+                          key={`wheel-done-${hIdx}-${dayNum}`}
                           transform={`translate(${pos.x}, ${pos.y}) rotate(${checkRotation})`}
                           className="pointer-events-none"
                         >
                           <path
                             d="M -4.2 -0.6 L -1.1 3.6 L 5.0 -4.4"
+                            pathLength="1"
                             fill="none"
-                            stroke={inkColor}
-                            strokeWidth="2.1"
+                            stroke={STATUS_COLORS.done}
+                            strokeWidth="2.3"
                             strokeLinecap="round"
                             strokeLinejoin="round"
+                            className="anim-mark-draw"
+                          />
+                        </g>
+                      )}
+                      {cellStatus === 'missed' && (
+                        <g
+                          key={`wheel-missed-${hIdx}-${dayNum}`}
+                          transform={`translate(${pos.x}, ${pos.y}) rotate(${checkRotation})`}
+                          className="pointer-events-none"
+                        >
+                          <path
+                            d="M -3.6 -3.6 L 3.6 3.6 M 3.6 -3.6 L -3.6 3.6"
+                            pathLength="1"
+                            fill="none"
+                            stroke={STATUS_COLORS.missed}
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="anim-mark-draw"
                           />
                         </g>
                       )}
@@ -892,13 +927,20 @@ export default function HabitTrackerSheet({
                 {/* 5 Weekly Checkbox Cells */}
                 {[0, 1, 2, 3, 4].map((wIdx) => {
                   const cellX = WEEKLY_GRID_X + wIdx * COL_W;
-                  const isChecked = Boolean(habit.weeks?.[wIdx]);
+                  const weekStatus = getCheckStatus(habit.weeks?.[wIdx]);
                   return (
                     <g
                       key={`weekly-cell-${rIdx}-${wIdx}`}
                       className="cursor-pointer"
                       onClick={() => handleWeeklyCheckToggle(rIdx, wIdx)}
                     >
+                      <title>
+                        {weekStatus === 'done'
+                          ? 'Completed ✓ (click for ✕)'
+                          : weekStatus === 'missed'
+                          ? 'Not completed ✕ (click to clear)'
+                          : 'Click to mark completed ✓'}
+                      </title>
                       <rect
                         x={cellX}
                         y={yTop}
@@ -909,15 +951,30 @@ export default function HabitTrackerSheet({
                         strokeWidth="0.75"
                         className="editable-zone-hover"
                       />
-                      {isChecked && (
+                      {weekStatus === 'done' && (
                         <path
+                          key={`weekly-done-${rIdx}-${wIdx}`}
                           d={`M ${cellX + 13} ${yTop + 12.5} L ${cellX + 17.5} ${yTop + 17.5} L ${cellX + 26.5} ${yTop + 7}`}
+                          pathLength="1"
                           fill="none"
-                          stroke={inkColor}
-                          strokeWidth="2.1"
+                          stroke={STATUS_COLORS.done}
+                          strokeWidth="2.3"
                           strokeLinecap="round"
                           strokeLinejoin="round"
-                          className="pointer-events-none"
+                          className="pointer-events-none anim-mark-draw"
+                        />
+                      )}
+                      {weekStatus === 'missed' && (
+                        <path
+                          key={`weekly-missed-${rIdx}-${wIdx}`}
+                          d={`M ${cellX + 14.5} ${yTop + 7.5} L ${cellX + 25.1} ${yTop + 16.7} M ${cellX + 25.1} ${yTop + 7.5} L ${cellX + 14.5} ${yTop + 16.7}`}
+                          pathLength="1"
+                          fill="none"
+                          stroke={STATUS_COLORS.missed}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="pointer-events-none anim-mark-draw"
                         />
                       )}
                     </g>
@@ -1000,32 +1057,59 @@ export default function HabitTrackerSheet({
                 />
 
                 {/* Right-hand checkbox box */}
-                <g
-                  className="cursor-pointer"
-                  onClick={() => handleMonthlyStatusToggle(rIdx)}
-                >
-                  <rect
-                    x={MONTHLY_COL_X}
-                    y={yTop}
-                    width={COL_W}
-                    height={ROW_H}
-                    fill="transparent"
-                    stroke={THEME_COLORS.gridStroke}
-                    strokeWidth="0.75"
-                    className="editable-zone-hover"
-                  />
-                  {habit.status && (
-                    <path
-                      d={`M ${MONTHLY_COL_X + 13} ${yTop + 12.5} L ${MONTHLY_COL_X + 17.5} ${yTop + 17.5} L ${MONTHLY_COL_X + 26.5} ${yTop + 7}`}
-                      fill="none"
-                      stroke={inkColor}
-                      strokeWidth="2.1"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="pointer-events-none"
-                    />
-                  )}
-                </g>
+                {(() => {
+                  const mStatus = getCheckStatus(habit.status);
+                  return (
+                    <g
+                      className="cursor-pointer"
+                      onClick={() => handleMonthlyStatusToggle(rIdx)}
+                    >
+                      <title>
+                        {mStatus === 'done'
+                          ? 'Completed ✓ (click for ✕)'
+                          : mStatus === 'missed'
+                          ? 'Not completed ✕ (click to clear)'
+                          : 'Click to mark completed ✓'}
+                      </title>
+                      <rect
+                        x={MONTHLY_COL_X}
+                        y={yTop}
+                        width={COL_W}
+                        height={ROW_H}
+                        fill="transparent"
+                        stroke={THEME_COLORS.gridStroke}
+                        strokeWidth="0.75"
+                        className="editable-zone-hover"
+                      />
+                      {mStatus === 'done' && (
+                        <path
+                          key={`monthly-done-${rIdx}`}
+                          d={`M ${MONTHLY_COL_X + 13} ${yTop + 12.5} L ${MONTHLY_COL_X + 17.5} ${yTop + 17.5} L ${MONTHLY_COL_X + 26.5} ${yTop + 7}`}
+                          pathLength="1"
+                          fill="none"
+                          stroke={STATUS_COLORS.done}
+                          strokeWidth="2.3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="pointer-events-none anim-mark-draw"
+                        />
+                      )}
+                      {mStatus === 'missed' && (
+                        <path
+                          key={`monthly-missed-${rIdx}`}
+                          d={`M ${MONTHLY_COL_X + 14.5} ${yTop + 7.5} L ${MONTHLY_COL_X + 25.1} ${yTop + 16.7} M ${MONTHLY_COL_X + 25.1} ${yTop + 7.5} L ${MONTHLY_COL_X + 14.5} ${yTop + 16.7}`}
+                          pathLength="1"
+                          fill="none"
+                          stroke={STATUS_COLORS.missed}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="pointer-events-none anim-mark-draw"
+                        />
+                      )}
+                    </g>
+                  );
+                })()}
               </g>
             );
           })}

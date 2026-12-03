@@ -3,12 +3,19 @@ import {
   ChevronLeft,
   ChevronRight,
   Check,
+  X,
   Plus,
   Sparkles,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { NUMBER_BOX_COLORS, TRACK_COLORS } from './HabitTrackerSheet';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
+import {
+  STATUS_COLORS,
+  getCheckStatus,
+  getNextCheckStatus,
+  getNextMonthlyStatus,
+} from '../utils/habitStatus';
 
 export default function MobileTrackerView({
   state,
@@ -23,14 +30,12 @@ export default function MobileTrackerView({
   const [showAllWeekly, setShowAllWeekly] = useState(false);
   const dayStripRef = useRef(null);
 
-  // Clamp selectedDay if month changes (e.g. 31 -> 28)
   useEffect(() => {
     if (selectedDay > totalDays) {
       setSelectedDay(totalDays);
     }
   }, [totalDays, selectedDay]);
 
-  // Keep selected day pill centered in horizontal strip
   useEffect(() => {
     const container = dayStripRef.current;
     if (!container) return;
@@ -43,24 +48,25 @@ export default function MobileTrackerView({
   const penFontFamily =
     fontStyle === 'handwriting' ? "'Caveat', cursive" : "'Inter', sans-serif";
 
-  // Stats for selected day
   const namedDailyIndices = (state.dailyHabits || [])
     .map((h, i) => (h.name?.trim() ? i : null))
     .filter((i) => i !== null);
 
   const dayCheckedCount = namedDailyIndices.filter(
-    (i) => Boolean(state.checks?.[`${i}-${selectedDay}`])
+    (i) => getCheckStatus(state.checks?.[`${i}-${selectedDay}`]) === 'done'
   ).length;
 
   const toggleDailyCheck = (habitIdx) => {
     const key = `${habitIdx}-${selectedDay}`;
-    const nextChecks = { ...state.checks, [key]: !state.checks[key] };
+    const prevStatus = getCheckStatus(state.checks?.[key]);
+    const nextVal = getNextCheckStatus(state.checks?.[key]);
+    const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);
 
-    if (namedDailyIndices.length > 0 && !state.checks[key]) {
+    if (namedDailyIndices.length > 0 && prevStatus !== 'done' && nextVal === 'done') {
       const allDone = namedDailyIndices.every((i) =>
-        i === habitIdx ? true : nextChecks[`${i}-${selectedDay}`]
+        i === habitIdx ? true : getCheckStatus(nextChecks[`${i}-${selectedDay}`]) === 'done'
       );
       if (allDone) {
         playCelebrationSound(soundEnabled);
@@ -94,7 +100,7 @@ export default function MobileTrackerView({
       weeks: [false, false, false, false, false],
     };
     const weeks = [...(current.weeks || [false, false, false, false, false])];
-    weeks[weekIdx] = !weeks[weekIdx];
+    weeks[weekIdx] = getNextCheckStatus(weeks[weekIdx]);
     updated[habitIdx] = { ...current, weeks };
     setState({ ...state, weeklyHabits: updated });
     playPenTickSound(soundEnabled);
@@ -109,7 +115,7 @@ export default function MobileTrackerView({
   const toggleMonthlyStatus = (idx) => {
     const updated = [...state.monthlyHabits];
     const current = updated[idx] || { id: idx + 1, name: '', status: '' };
-    updated[idx] = { ...current, status: current.status ? '' : '✓' };
+    updated[idx] = { ...current, status: getNextMonthlyStatus(current.status) };
     setState({ ...state, monthlyHabits: updated });
     playPenTickSound(soundEnabled);
   };
@@ -120,10 +126,10 @@ export default function MobileTrackerView({
     setState({ ...state, notes });
   };
 
-  // Show filled weekly rows + 1 empty slot (or all 10 if expanded)
   const weeklyRows = state.weeklyHabits || [];
   const lastFilledWeeklyIdx = weeklyRows.reduce(
-    (acc, w, i) => (w.name?.trim() || (w.weeks || []).some(Boolean) ? i : acc),
+    (acc, w, i) =>
+      w.name?.trim() || (w.weeks || []).some((v) => getCheckStatus(v) !== null) ? i : acc,
     -1
   );
   const visibleWeeklyCount = showAllWeekly
@@ -144,8 +150,8 @@ export default function MobileTrackerView({
             </button>
             <p className="mob-day-subtitle">
               {namedDailyIndices.length > 0
-                ? `${dayCheckedCount} of ${namedDailyIndices.length} habits completed on Day ${selectedDay}`
-                : `Tap any habit below to start tracking Day ${selectedDay}`}
+                ? `${dayCheckedCount} of ${namedDailyIndices.length} completed on Day ${selectedDay}`
+                : `Tap to mark ✓ done or ✕ missed on Day ${selectedDay}`}
             </p>
           </div>
           <div className="mob-day-nav">
@@ -174,16 +180,21 @@ export default function MobileTrackerView({
           {Array.from({ length: totalDays }, (_, i) => {
             const d = i + 1;
             const isActive = d === selectedDay;
-            const anyDone = (state.dailyHabits || []).some((_, hIdx) =>
-              Boolean(state.checks?.[`${hIdx}-${d}`])
+            const anyDone = (state.dailyHabits || []).some(
+              (_, hIdx) => getCheckStatus(state.checks?.[`${hIdx}-${d}`]) === 'done'
             );
+            const anyMissed =
+              !anyDone &&
+              (state.dailyHabits || []).some(
+                (_, hIdx) => getCheckStatus(state.checks?.[`${hIdx}-${d}`]) === 'missed'
+              );
             return (
               <button
                 key={`mob-day-${d}`}
                 data-day={d}
                 onClick={() => setSelectedDay(d)}
                 className={`mob-day-pill ${isActive ? 'is-active' : ''} ${
-                  anyDone ? 'has-checks' : ''
+                  anyDone ? 'has-checks' : anyMissed ? 'has-missed' : ''
                 }`}
               >
                 <span>{d}</span>
@@ -198,21 +209,31 @@ export default function MobileTrackerView({
       <section className="mob-section">
         <div className="mob-section-head">
           <h2 className="mob-section-title font-serif italic">Daily Habits</h2>
-          <span className="mob-section-meta">Day {selectedDay}</span>
+          <span className="mob-section-meta">Tap box: ✓ Done · ✕ Missed</span>
         </div>
 
         <div className="mob-habit-list">
           {TRACK_COLORS.map((pastel, idx) => {
             const habit = state.dailyHabits[idx] || { id: idx + 1, num: `${idx + 1}`, name: '' };
-            const isChecked = Boolean(state.checks?.[`${idx}-${selectedDay}`]);
+            const status = getCheckStatus(state.checks?.[`${idx}-${selectedDay}`]);
 
             return (
               <div
                 key={`mob-daily-${idx}`}
-                className={`mob-habit-row ${isChecked ? 'is-checked' : ''}`}
+                className={`mob-habit-row ${status ? `is-${status}` : ''}`}
                 style={{
-                  backgroundColor: isChecked ? pastel : '#ffffff',
-                  borderColor: isChecked ? NUMBER_BOX_COLORS[idx] : '#e4e0d8',
+                  backgroundColor:
+                    status === 'done'
+                      ? pastel
+                      : status === 'missed'
+                      ? '#fef2f2'
+                      : '#ffffff',
+                  borderColor:
+                    status === 'done'
+                      ? NUMBER_BOX_COLORS[idx]
+                      : status === 'missed'
+                      ? '#fca5a5'
+                      : '#e4e0d8',
                 }}
               >
                 <span
@@ -239,14 +260,29 @@ export default function MobileTrackerView({
                 <button
                   onClick={() => toggleDailyCheck(idx)}
                   aria-label={`Toggle ${habit.name || `Habit ${idx + 1}`} for Day ${selectedDay}`}
-                  className={`mob-check-btn ${isChecked ? 'is-checked' : ''}`}
+                  className={`mob-check-btn ${status ? `is-${status}` : ''}`}
                   style={
-                    isChecked
-                      ? { backgroundColor: inkColor, borderColor: inkColor }
+                    status === 'done'
+                      ? { backgroundColor: STATUS_COLORS.done, borderColor: STATUS_COLORS.done }
+                      : status === 'missed'
+                      ? { backgroundColor: STATUS_COLORS.missed, borderColor: STATUS_COLORS.missed }
                       : undefined
                   }
                 >
-                  {isChecked && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                  {status === 'done' && (
+                    <Check
+                      key={`mob-done-${idx}-${selectedDay}`}
+                      className="w-4 h-4 text-white anim-pop-icon"
+                      strokeWidth={3}
+                    />
+                  )}
+                  {status === 'missed' && (
+                    <X
+                      key={`mob-missed-${idx}-${selectedDay}`}
+                      className="w-4 h-4 text-white anim-pop-icon"
+                      strokeWidth={3}
+                    />
+                  )}
                 </button>
               </div>
             );
@@ -286,20 +322,28 @@ export default function MobileTrackerView({
               />
               <div className="mob-week-pills">
                 {[0, 1, 2, 3, 4].map((wIdx) => {
-                  const checked = Boolean(w.weeks?.[wIdx]);
+                  const wStatus = getCheckStatus(w.weeks?.[wIdx]);
                   return (
                     <button
                       key={`mob-w-${rIdx}-${wIdx}`}
                       onClick={() => toggleWeeklyWeek(rIdx, wIdx)}
-                      className={`mob-week-pill ${checked ? 'is-checked' : ''}`}
+                      className={`mob-week-pill ${wStatus ? `is-${wStatus}` : ''}`}
                       style={
-                        checked
-                          ? { backgroundColor: inkColor, borderColor: inkColor, color: '#fff' }
+                        wStatus === 'done'
+                          ? { backgroundColor: STATUS_COLORS.done, borderColor: STATUS_COLORS.done, color: '#fff' }
+                          : wStatus === 'missed'
+                          ? { backgroundColor: STATUS_COLORS.missed, borderColor: STATUS_COLORS.missed, color: '#fff' }
                           : undefined
                       }
                       aria-label={`Week ${wIdx + 1}`}
                     >
-                      {checked ? '✓' : `W${wIdx + 1}`}
+                      {wStatus === 'done' ? (
+                        <span key={`wp-done-${rIdx}-${wIdx}`} className="anim-pop-icon inline-flex">✓</span>
+                      ) : wStatus === 'missed' ? (
+                        <span key={`wp-miss-${rIdx}-${wIdx}`} className="anim-pop-icon inline-flex">✕</span>
+                      ) : (
+                        `W${wIdx + 1}`
+                      )}
                     </button>
                   );
                 })}
@@ -317,7 +361,7 @@ export default function MobileTrackerView({
 
         <div className="mob-card mob-stack-card">
           {(state.monthlyHabits || []).map((m, rIdx) => {
-            const done = Boolean(m.status);
+            const mStatus = getCheckStatus(m.status);
             return (
               <div key={`mob-monthly-${rIdx}`} className="mob-monthly-item">
                 <input
@@ -335,15 +379,30 @@ export default function MobileTrackerView({
                 />
                 <button
                   onClick={() => toggleMonthlyStatus(rIdx)}
-                  className={`mob-check-btn ${done ? 'is-checked' : ''}`}
+                  className={`mob-check-btn ${mStatus ? `is-${mStatus}` : ''}`}
                   style={
-                    done
-                      ? { backgroundColor: inkColor, borderColor: inkColor }
+                    mStatus === 'done'
+                      ? { backgroundColor: STATUS_COLORS.done, borderColor: STATUS_COLORS.done }
+                      : mStatus === 'missed'
+                      ? { backgroundColor: STATUS_COLORS.missed, borderColor: STATUS_COLORS.missed }
                       : undefined
                   }
                   aria-label={`Toggle monthly goal ${rIdx + 1}`}
                 >
-                  {done && <Check className="w-4 h-4 text-white" strokeWidth={3} />}
+                  {mStatus === 'done' && (
+                    <Check
+                      key={`mob-m-done-${rIdx}`}
+                      className="w-4 h-4 text-white anim-pop-icon"
+                      strokeWidth={3}
+                    />
+                  )}
+                  {mStatus === 'missed' && (
+                    <X
+                      key={`mob-m-miss-${rIdx}`}
+                      className="w-4 h-4 text-white anim-pop-icon"
+                      strokeWidth={3}
+                    />
+                  )}
                 </button>
               </div>
             );

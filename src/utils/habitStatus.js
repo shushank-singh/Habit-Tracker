@@ -1,0 +1,77 @@
+// Shared 3-state status helpers & safe localStorage persistence
+// States: 'done' (completed -> green tick), 'missed' (not completed -> red cross), null (empty)
+
+export const STORAGE_KEY = 'habit_tracker_a3_state_v1';
+export const PREFS_KEY = 'habit_tracker_a3_prefs_v1';
+
+export const STATUS_COLORS = {
+  done: '#15803d',   // Crisp emerald green for completed tick
+  missed: '#dc2626', // Crisp crimson red for not-completed cross
+};
+
+export function getCheckStatus(value) {
+  if (value === true || value === 'done' || value === '✓' || value === 'Yes') {
+    return 'done';
+  }
+  if (value === 'missed' || value === '✕') {
+    return 'missed';
+  }
+  return null;
+}
+
+export function getNextCheckStatus(value) {
+  const curr = getCheckStatus(value);
+  if (curr === null) return 'done';
+  if (curr === 'done') return 'missed';
+  return false;
+}
+
+export function getNextMonthlyStatus(value) {
+  const curr = getCheckStatus(value);
+  if (curr === null) return '✓';
+  if (curr === 'done') return '✕';
+  return '';
+}
+
+/**
+ * Safely load persisted habit tracker state without ever deleting or
+ * overwriting user-saved habits when new features or fields are introduced.
+ */
+export function loadSavedHabitState(fallbackState) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return fallbackState;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallbackState;
+
+    const dailyHabits =
+      Array.isArray(parsed.dailyHabits) && parsed.dailyHabits.length > 0
+        ? parsed.dailyHabits
+        : fallbackState.dailyHabits;
+
+    const weeklyHabits =
+      Array.isArray(parsed.weeklyHabits) && parsed.weeklyHabits.length > 0
+        ? parsed.weeklyHabits
+        : fallbackState.weeklyHabits;
+
+    const monthlyHabits =
+      Array.isArray(parsed.monthlyHabits) && parsed.monthlyHabits.length > 0
+        ? parsed.monthlyHabits
+        : fallbackState.monthlyHabits;
+
+    const notes = Array.isArray(parsed.notes) ? parsed.notes : fallbackState.notes;
+
+    return {
+      ...fallbackState,
+      ...parsed,
+      dailyHabits,
+      weeklyHabits,
+      monthlyHabits,
+      checks: parsed.checks && typeof parsed.checks === 'object' ? parsed.checks : {},
+      notes,
+    };
+  } catch (err) {
+    console.warn('Failed to parse saved state, preserving fallback:', err);
+    return fallbackState;
+  }
+}

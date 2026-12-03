@@ -6,25 +6,10 @@ import MobileTrackerView from './components/MobileTrackerView';
 import Toolbar from './components/Toolbar';
 import StatsDrawer from './components/StatsDrawer';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw } from 'lucide-react';
-
-const STORAGE_KEY = 'habit_tracker_a3_state_v1';
-const PREFS_KEY = 'habit_tracker_a3_prefs_v1';
+import { STORAGE_KEY, PREFS_KEY, loadSavedHabitState } from './utils/habitStatus';
 
 export default function App() {
-  const [state, setState] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && Array.isArray(parsed.dailyHabits) && Array.isArray(parsed.weeklyHabits)) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to load from localStorage:', e);
-    }
-    return SAMPLE_INITIAL_STATE;
-  });
+  const [state, setState] = useState(() => loadSavedHabitState(SAMPLE_INITIAL_STATE));
 
   const [prefs, setPrefs] = useState(() => {
     try {
@@ -153,7 +138,12 @@ export default function App() {
               />
               <span className="status-text">
                 <strong>Day {hoveredCell.day}</strong> · {hoveredCell.habitName}
-                {hoveredCell.checked ? ' ✓' : ''}
+                {hoveredCell.status === 'done' && (
+                  <span style={{ color: '#15803d', fontWeight: 700 }}> · Completed ✓</span>
+                )}
+                {hoveredCell.status === 'missed' && (
+                  <span style={{ color: '#dc2626', fontWeight: 700 }}> · Not completed ✕</span>
+                )}
               </span>
             </>
           ) : (

@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, Award, Flame, CheckCircle, TrendingUp, Calendar, Trophy } from 'lucide-react';
 import { NUMBER_BOX_COLORS, TRACK_COLORS } from './HabitTrackerSheet';
+import { getCheckStatus } from '../utils/habitStatus';
 
 export default function StatsDrawer({ isOpen, onClose, state }) {
   if (!isOpen) return null;
@@ -13,13 +14,14 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
       if (!habit.name?.trim()) return null;
 
       let completedDays = 0;
+      let missedDays = 0;
       let bestStreak = 0;
       let runningStreak = 0;
       let lastCheckedDay = 0;
 
       for (let day = 1; day <= totalDays; day++) {
-        const isChecked = Boolean(state.checks?.[`${idx}-${day}`]);
-        if (isChecked) {
+        const status = getCheckStatus(state.checks?.[`${idx}-${day}`]);
+        if (status === 'done') {
           completedDays++;
           runningStreak++;
           lastCheckedDay = day;
@@ -27,6 +29,7 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
             bestStreak = runningStreak;
           }
         } else {
+          if (status === 'missed') missedDays++;
           runningStreak = 0;
         }
       }
@@ -34,7 +37,7 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
       let currentStreak = 0;
       if (lastCheckedDay > 0) {
         for (let day = lastCheckedDay; day >= 1; day--) {
-          if (state.checks?.[`${idx}-${day}`]) {
+          if (getCheckStatus(state.checks?.[`${idx}-${day}`]) === 'done') {
             currentStreak++;
           } else {
             break;
@@ -52,6 +55,7 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
         badgeColor: NUMBER_BOX_COLORS[idx],
         trackColor: TRACK_COLORS[idx],
         completedDays,
+        missedDays,
         totalDays,
         percent,
         currentStreak,
@@ -188,7 +192,9 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
               {(state.weeklyHabits || [])
                 .filter((w) => w.name?.trim())
                 .map((w, idx) => {
-                  const doneWeeks = (w.weeks || []).filter(Boolean).length;
+                  const doneWeeks = (w.weeks || []).filter(
+                    (val) => getCheckStatus(val) === 'done'
+                  ).length;
                   return (
                     <div key={`weekly-summary-${idx}`} className="stats-goal-row">
                       <span className="stats-goal-name truncate">{w.name}</span>
@@ -213,14 +219,29 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
             <div className="space-y-2">
               {(state.monthlyHabits || [])
                 .filter((m) => m.name?.trim())
-                .map((m, idx) => (
-                  <div key={`monthly-summary-${idx}`} className="stats-goal-row">
-                    <span className="stats-goal-name truncate">{m.name}</span>
-                    <span className={`stats-status-pill ${m.status ? 'is-done' : ''}`}>
-                      {m.status ? 'Done ✓' : 'Pending'}
-                    </span>
-                  </div>
-                ))}
+                .map((m, idx) => {
+                  const mStatus = getCheckStatus(m.status);
+                  return (
+                    <div key={`monthly-summary-${idx}`} className="stats-goal-row">
+                      <span className="stats-goal-name truncate">{m.name}</span>
+                      <span
+                        className={`stats-status-pill ${
+                          mStatus === 'done'
+                            ? 'is-done'
+                            : mStatus === 'missed'
+                            ? 'is-missed'
+                            : ''
+                        }`}
+                      >
+                        {mStatus === 'done'
+                          ? 'Done ✓'
+                          : mStatus === 'missed'
+                          ? 'Missed ✕'
+                          : 'Pending'}
+                      </span>
+                    </div>
+                  );
+                })}
               {(state.monthlyHabits || []).filter((m) => m.name?.trim()).length === 0 && (
                 <p className="stats-empty">No monthly goals entered yet.</p>
               )}

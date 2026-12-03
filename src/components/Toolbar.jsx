@@ -15,6 +15,7 @@ import {
   CircleDot,
 } from 'lucide-react';
 import { exportToPNG, exportToSVG } from '../utils/export';
+import { getCheckStatus } from '../utils/habitStatus';
 import { SAMPLE_INITIAL_STATE, BLANK_INITIAL_STATE } from './HabitTrackerSheet';
 
 const INK_PALETTES = [
@@ -71,7 +72,7 @@ export default function Toolbar({
     (state.dailyHabits || []).forEach((h, idx) => {
       if (!h.name?.trim()) return;
       for (let d = 1; d <= totalDays; d++) {
-        if (state.checks?.[`${idx}-${d}`]) totalDone++;
+        if (getCheckStatus(state.checks?.[`${idx}-${d}`]) === 'done') totalDone++;
       }
     });
   }
