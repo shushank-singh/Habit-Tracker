@@ -1,5 +1,6 @@
-// Shared 3-state status helpers & safe localStorage persistence
-// States: 'done' (completed -> green tick), 'missed' (not completed -> red cross), null (empty)
+// Shared 4-state status helpers & safe localStorage persistence
+// States: 'done' (completed -> green tick), 'missed' (not completed -> red cross),
+//         'freeze' (rest day / streak shield -> icy blue snowflake), null (empty)
 
 export const STORAGE_KEY = 'habit_tracker_a3_state_v1';
 export const PREFS_KEY = 'habit_tracker_a3_prefs_v1';
@@ -7,6 +8,7 @@ export const PREFS_KEY = 'habit_tracker_a3_prefs_v1';
 export const STATUS_COLORS = {
   done: '#054a29',   // Deep thick forest green — high contrast over all pastel rainbow tracks
   missed: '#b91c1c', // Deep crimson red — high contrast over all pastel tracks
+  freeze: '#0284c7', // Crisp icy sky blue — streak shield / rest day
 };
 
 export function getCheckStatus(value) {
@@ -16,6 +18,9 @@ export function getCheckStatus(value) {
   if (value === 'missed' || value === '✕') {
     return 'missed';
   }
+  if (value === 'freeze' || value === '❄️') {
+    return 'freeze';
+  }
   return null;
 }
 
@@ -23,6 +28,14 @@ export function getNextCheckStatus(value) {
   const curr = getCheckStatus(value);
   if (curr === null) return 'done';
   if (curr === 'done') return 'missed';
+  return false;
+}
+
+export function getNextDailyCheckStatus(value) {
+  const curr = getCheckStatus(value);
+  if (curr === null) return 'done';
+  if (curr === 'done') return 'missed';
+  if (curr === 'missed') return 'freeze';
   return false;
 }
 

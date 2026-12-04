@@ -15,6 +15,11 @@ import {
 import { STATUS_COLORS, getCheckStatus } from '../utils/habitStatus';
 import { MOOD_OPTIONS, getPalette } from '../utils/themes';
 import { getSortedArchiveEntries } from '../utils/archive';
+import {
+  computeHabitStreakStats,
+  evaluateMilestoneBadges,
+  computeWeeklySummaries,
+} from '../utils/gamification';
 
 const STUDY_QUOTES = [
   {
@@ -83,46 +88,13 @@ export default function StatsDrawer({
   const trackColors = activePalette.trackColors;
   const totalDays = state.monthType || 31;
 
-  // Per-habit breakdown
+  // Per-habit breakdown (with Streak Shield freeze support)
   const habitStats = (state.dailyHabits || [])
     .map((habit, idx) => {
       if (!habit.name?.trim()) return null;
 
-      let completedDays = 0;
-      let missedDays = 0;
-      let bestStreak = 0;
-      let runningStreak = 0;
-      let lastCheckedDay = 0;
-      const dayStatuses = [];
-
-      for (let day = 1; day <= totalDays; day++) {
-        const status = getCheckStatus(state.checks?.[`${idx}-${day}`]);
-        dayStatuses.push({ day, status });
-        if (status === 'done') {
-          completedDays++;
-          runningStreak++;
-          lastCheckedDay = day;
-          if (runningStreak > bestStreak) {
-            bestStreak = runningStreak;
-          }
-        } else {
-          if (status === 'missed') missedDays++;
-          runningStreak = 0;
-        }
-      }
-
-      let currentStreak = 0;
-      if (lastCheckedDay > 0) {
-        for (let day = lastCheckedDay; day >= 1; day--) {
-          if (getCheckStatus(state.checks?.[`${idx}-${day}`]) === 'done') {
-            currentStreak++;
-          } else {
-            break;
-          }
-        }
-      }
-
-      const percent = Math.round((completedDays / totalDays) * 100);
+      const streakData = computeHabitStreakStats(idx, state.checks, totalDays);
+      const percent = Math.round((streakData.completedDays / totalDays) * 100);
 
       return {
         id: habit.id,
@@ -131,13 +103,9 @@ export default function StatsDrawer({
         name: habit.name,
         badgeColor: numberBoxColors[idx],
         trackColor: trackColors[idx],
-        completedDays,
-        missedDays,
+        ...streakData,
         totalDays,
         percent,
-        currentStreak,
-        bestStreak,
-        dayStatuses,
       };
     })
     .filter(Boolean);
@@ -146,10 +114,15 @@ export default function StatsDrawer({
   const totalPossible = activeCount * totalDays;
   const totalCompleted = habitStats.reduce((sum, h) => sum + h.completedDays, 0);
   const totalMissed = habitStats.reduce((sum, h) => sum + h.missedDays, 0);
-  const totalRemaining = Math.max(0, totalPossible - totalCompleted - totalMissed);
+  const totalFrozen = habitStats.reduce((sum, h) => sum + h.frozenDays, 0);
+  const totalRemaining = Math.max(0, totalPossible - totalCompleted - totalMissed - totalFrozen);
   const overallRate = totalPossible > 0 ? Math.round((totalCompleted / totalPossible) * 100) : 0;
   const topStreak = habitStats.reduce((max, h) => Math.max(max, h.bestStreak), 0);
   const topCurrentStreak = habitStats.reduce((max, h) => Math.max(max, h.currentStreak), 0);
+
+  const milestoneBadges = evaluateMilestoneBadges(state);
+  const unlockedBadgesCount = milestoneBadges.filter((b) => b.unlocked).length;
+  const weeklySummaries = computeWeeklySummaries(state);
 
   // Daily series (Day 1..totalDays) for the Momentum Area Chart
   const dailySeries = Array.from({ length: totalDays }, (_, i) => {
@@ -555,6 +528,8 @@ export default function StatsDrawer({
                               ? 'Completed ✓'
                               : ds.status === 'missed'
                               ? 'Missed ✕'
+                              : ds.status === 'freeze'
+                              ? 'Streak Shield ❄️'
                               : 'Not logged'
                           }`}
                           className="stats-chain-cell"
@@ -564,6 +539,8 @@ export default function StatsDrawer({
                                 ? STATUS_COLORS.done
                                 : ds.status === 'missed'
                                 ? STATUS_COLORS.missed
+                                : ds.status === 'freeze'
+                                ? STATUS_COLORS.freeze
                                 : '#ebe7de',
                           }}
                         />
@@ -575,6 +552,11 @@ export default function StatsDrawer({
                         <Flame className="w-3 h-3" />
                         Current: {h.currentStreak}d
                       </span>
+                      {h.frozenDays > 0 && (
+                        <span className="stats-streak-pill is-shield">
+                          ❄️ Shield: {h.frozenDays}d
+                        </span>
+                      )}
                       {h.missedDays > 0 && (
                         <span className="stats-streak-pill is-missed">
                           Missed: {h.missedDays}
@@ -589,6 +571,102 @@ export default function StatsDrawer({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Milestone Badges Trophy Case */}
+          <div className="stats-chart-card">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="stats-section-title" style={{ marginBottom: 0 }}>
+                <Trophy className="w-3.5 h-3.5" style={{ color: '#d97706' }} />
+                <span>Milestone Badges</span>
+              </h3>
+              <span className="stats-chain-hint">
+                <strong>{unlockedBadgesCount}/{milestoneBadges.length}</strong> unlocked
+              </span>
+            </div>
+            <div className="stats-badges-grid">
+              {milestoneBadges.map((b) => (
+                <div
+                  key={`badge-${b.id}`}
+                  className={`stats-badge-card ${b.unlocked ? 'is-unlocked' : 'is-locked'}`}
+                  style={
+                    b.unlocked
+                      ? { borderColor: b.color, backgroundColor: `${b.color}12` }
+                      : undefined
+                  }
+                  title={b.desc}
+                >
+                  <span className="stats-badge-icon">{b.icon}</span>
+                  <div className="stats-badge-title">{b.title}</div>
+                  <div className="stats-badge-prog">{b.progressText}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Weekly Summary Breakdown (W1–W5) */}
+          <div className="stats-chart-card">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="stats-section-title" style={{ marginBottom: 0 }}>
+                <Zap className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                <span>Weekly Summary Breakdown</span>
+              </h3>
+              <span className="stats-chain-hint">Daily + Weekly + Mood</span>
+            </div>
+            <div className="stats-wsum-list">
+              {weeklySummaries.map((ws) => (
+                <div key={`wsum-${ws.short}`} className="stats-wsum-card">
+                  <div className="stats-wsum-top">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="stats-wsum-badge"
+                        style={{
+                          backgroundColor: ws.hasAnyLog
+                            ? activePalette.themeColors.tealBanner
+                            : undefined,
+                        }}
+                      >
+                        {ws.short}
+                      </span>
+                      <div>
+                        <div className="stats-wsum-title">
+                          {ws.label}{' '}
+                          <span className="stats-wsum-days">({ws.daysLabel})</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {ws.topMood && (
+                        <span title={`Top mood: ${ws.topMood.label}`}>
+                          {ws.topMood.emoji}
+                        </span>
+                      )}
+                      <span className={`stats-wsum-tag ${ws.hasAnyLog ? 'is-active' : ''}`}>
+                        {ws.tag}
+                      </span>
+                      <span className="stats-wsum-pct">{ws.completionPct}%</span>
+                    </div>
+                  </div>
+                  <div className="stats-mini-track" style={{ marginTop: 6, marginBottom: 6 }}>
+                    <div
+                      className="stats-mini-fill"
+                      style={{
+                        width: `${ws.completionPct}%`,
+                        backgroundColor: activePalette.themeColors.tealBanner,
+                      }}
+                    />
+                  </div>
+                  <div className="stats-wsum-meta">
+                    <span>✓ {ws.doneCount} done</span>
+                    {ws.freezeCount > 0 && <span>❄️ {ws.freezeCount} shield</span>}
+                    {ws.perfectDays > 0 && <span>🌟 {ws.perfectDays} perfect</span>}
+                    {ws.weeklyGoalsTotal > 0 && (
+                      <span>🎯 {ws.weeklyGoalsDone}/{ws.weeklyGoalsTotal} goals</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Graph 3: Weekly Goals Bar Chart */}

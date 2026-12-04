@@ -4,6 +4,7 @@ import {
   STATUS_COLORS,
   getCheckStatus,
   getNextCheckStatus,
+  getNextDailyCheckStatus,
   getNextMonthlyStatus,
 } from '../utils/habitStatus';
 import {
@@ -297,7 +298,7 @@ export default function HabitTrackerSheet({
   const handleWheelCellClick = (habitIdx, day) => {
     const key = `${habitIdx}-${day}`;
     const prevStatus = getCheckStatus(state.checks?.[key]);
-    const nextVal = getNextCheckStatus(state.checks?.[key]);
+    const nextVal = getNextDailyCheckStatus(state.checks?.[key]);
     const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);
@@ -320,6 +321,18 @@ export default function HabitTrackerSheet({
         });
       }
     }
+  };
+
+  const handleWheelCellFreeze = (e, habitIdx, day) => {
+    e.preventDefault();
+    const key = `${habitIdx}-${day}`;
+    const curr = getCheckStatus(state.checks?.[key]);
+    const nextVal = curr === 'freeze' ? false : 'freeze';
+    setState({
+      ...state,
+      checks: { ...state.checks, [key]: nextVal },
+    });
+    playPenTickSound(soundEnabled);
   };
 
   const handleWeeklyCheckToggle = (habitIdx, weekIdx) => {
@@ -849,16 +862,19 @@ export default function HabitTrackerSheet({
                   const habitTitle = state.dailyHabits[hIdx]?.name?.trim() || `Habit ${hIdx + 1}`;
                   const titleHint =
                     cellStatus === 'done'
-                      ? ' · Completed ✓ (click for ✕)'
+                      ? ' · Completed ✓ (click for ✕ · right-click for ❄️ Shield)'
                       : cellStatus === 'missed'
-                      ? ' · Not completed ✕ (click to clear)'
-                      : ' (click for ✓)';
+                      ? ' · Not completed ✕ (click for ❄️ Shield)'
+                      : cellStatus === 'freeze'
+                      ? ' · Streak Shield ❄️ (click to clear)'
+                      : ' (click for ✓ · right-click for ❄️ Shield)';
 
                   return (
                     <g
                       key={`cell-${hIdx}-${dayNum}`}
                       className="cursor-pointer"
                       onClick={() => handleWheelCellClick(hIdx, dayNum)}
+                      onContextMenu={(e) => handleWheelCellFreeze(e, hIdx, dayNum)}
                       onMouseEnter={() =>
                         onCellHover?.({
                           day: dayNum,
@@ -912,6 +928,24 @@ export default function HabitTrackerSheet({
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.8))' }}
+                            className="anim-mark-draw"
+                          />
+                        </g>
+                      )}
+                      {cellStatus === 'freeze' && (
+                        <g
+                          key={`wheel-freeze-${hIdx}-${dayNum}`}
+                          transform={`translate(${pos.x}, ${pos.y}) rotate(${checkRotation})`}
+                          className="pointer-events-none"
+                        >
+                          <path
+                            d="M 0 -5 L 0 5 M -4.3 -2.5 L 4.3 2.5 M 4.3 -2.5 L -4.3 2.5"
+                            pathLength="1"
+                            fill="none"
+                            stroke={STATUS_COLORS.freeze}
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.85))' }}
                             className="anim-mark-draw"
                           />
                         </g>

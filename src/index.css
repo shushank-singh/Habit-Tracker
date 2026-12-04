@@ -3417,3 +3417,249 @@ body[data-desk-theme='dark'] {
 .app-shell[data-desk-theme='dark'] .focus-mode-tab {
   color: #94a3b8;
 }
+
+/* ========================================================================== */
+/* GAMIFICATION: STREAK SHIELD, MILESTONE BADGES & WEEKLY SUMMARY             */
+/* ========================================================================== */
+.mob-shield-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 1px solid #dedad2;
+  background: rgba(255, 255, 255, 0.78);
+  color: #78716c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.mob-shield-btn:hover {
+  color: #0284c7;
+  border-color: #7dd3fc;
+}
+.mob-shield-btn.is-active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0284c7;
+}
+
+.stats-streak-pill.is-shield {
+  background: rgba(2, 132, 199, 0.12);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.28);
+}
+
+.stats-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 460px) {
+  .stats-badges-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.stats-badge-card {
+  border-radius: 11px;
+  border: 1px solid #e7e3db;
+  background: #faf9f6;
+  padding: 9px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 3px;
+  transition: transform 0.14s ease;
+}
+.stats-badge-card.is-unlocked:hover {
+  transform: translateY(-2px);
+}
+.stats-badge-card.is-locked {
+  opacity: 0.56;
+  filter: grayscale(0.75);
+}
+
+.stats-badge-icon {
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.stats-badge-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1c1917;
+  line-height: 1.15;
+}
+
+.stats-badge-prog {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #78716c;
+  line-height: 1.15;
+}
+
+/* Weekly Summary Cards */
+.stats-wsum-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stats-wsum-card {
+  background: #faf9f6;
+  border: 1px solid #e7e3db;
+  border-radius: 11px;
+  padding: 9px 11px;
+}
+
+.stats-wsum-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stats-wsum-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #a8a29e;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.stats-wsum-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.stats-wsum-days {
+  font-weight: 500;
+  color: #78716c;
+  font-size: 11px;
+}
+
+.stats-wsum-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #efece6;
+  color: #78716c;
+}
+.stats-wsum-tag.is-active {
+  background: rgba(29, 149, 137, 0.12);
+  color: #0f766e;
+}
+
+.stats-wsum-pct {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1917;
+  min-width: 34px;
+  text-align: right;
+}
+
+.stats-wsum-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #57534e;
+}
+
+/* Live Milestone Unlock Toast */
+.badge-unlock-toast {
+  position: fixed;
+  top: 64px;
+  right: 16px;
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+  border: 1.5px solid #d4c467;
+  border-radius: 14px;
+  padding: 9px 13px;
+  box-shadow: 0 14px 32px -6px rgba(28, 25, 23, 0.22);
+  color: #1c1917;
+  max-width: calc(100vw - 32px);
+}
+
+.badge-unlock-emoji {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.badge-unlock-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #78716c;
+}
+
+.badge-unlock-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+/* Dark Theme Overrides for Gamification */
+.app-shell[data-desk-theme='dark'] .mob-shield-btn {
+  background: #222a3a;
+  border-color: #364154;
+  color: #94a3b8;
+}
+.app-shell[data-desk-theme='dark'] .mob-shield-btn.is-active {
+  background: rgba(2, 132, 199, 0.26);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-streak-pill.is-shield {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.32);
+}
+
+.app-shell[data-desk-theme='dark'] .stats-badge-card,
+.app-shell[data-desk-theme='dark'] .stats-wsum-card,
+.app-shell[data-desk-theme='dark'] .badge-unlock-toast {
+  background: #222a3a;
+  border-color: #323d52;
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-badge-title,
+.app-shell[data-desk-theme='dark'] .stats-wsum-title,
+.app-shell[data-desk-theme='dark'] .stats-wsum-pct,
+.app-shell[data-desk-theme='dark'] .badge-unlock-name {
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-badge-prog,
+.app-shell[data-desk-theme='dark'] .stats-wsum-days,
+.app-shell[data-desk-theme='dark'] .stats-wsum-meta,
+.app-shell[data-desk-theme='dark'] .badge-unlock-eyebrow {
+  color: #94a3b8;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-wsum-tag {
+  background: #1b2230;
+  color: #94a3b8;
+}
+.app-shell[data-desk-theme='dark'] .stats-wsum-tag.is-active {
+  background: rgba(45, 212, 191, 0.16);
+  color: #5eead4;
+}

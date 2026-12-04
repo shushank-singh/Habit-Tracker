@@ -9,8 +9,12 @@ import StatsDrawer from './components/StatsDrawer';
 import MonthArchiveModal from './components/MonthArchiveModal';
 import DailyJournalModal from './components/DailyJournalModal';
 import FocusTimerWidget from './components/FocusTimerWidget';
-import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw } from 'lucide-react';
+import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
+import { evaluateMilestoneBadges } from './utils/gamification';
+import { playCelebrationSound } from './utils/audio';
+import { getPalette } from './utils/themes';
+import confetti from 'canvas-confetti';
 import {
   loadArchiveStore,
   saveArchiveStore,
@@ -57,9 +61,12 @@ export default function App() {
   const [zoomLevel, setZoomLevel] = useState(1);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [toast, setToast] = useState(null);
+  const [badgeBanner, setBadgeBanner] = useState(null);
 
   const svgRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const badgeTimerRef = useRef(null);
+  const seenBadgesRef = useRef({ key: null, ids: new Set() });
 
   useEffect(() => {
     saveArchiveStore(archive);
@@ -93,6 +100,42 @@ export default function App() {
   useEffect(() => {
     document.body.dataset.deskTheme = prefs.deskTheme || 'light';
   }, [prefs.deskTheme]);
+
+  // Detect newly unlocked Milestone Badges without spamming on initial load/month switch
+  useEffect(() => {
+    const unlockedIds = evaluateMilestoneBadges(state)
+      .filter((b) => b.unlocked)
+      .map((b) => b.id);
+
+    if (seenBadgesRef.current.key !== archive.activeKey) {
+      seenBadgesRef.current = {
+        key: archive.activeKey,
+        ids: new Set(unlockedIds),
+      };
+      return;
+    }
+
+    const newlyUnlockedId = unlockedIds.find((id) => !seenBadgesRef.current.ids.has(id));
+    unlockedIds.forEach((id) => seenBadgesRef.current.ids.add(id));
+
+    if (newlyUnlockedId) {
+      const badge = evaluateMilestoneBadges(state).find((b) => b.id === newlyUnlockedId);
+      if (badge) {
+        if (badgeTimerRef.current) clearTimeout(badgeTimerRef.current);
+        setBadgeBanner(badge);
+        playCelebrationSound(prefs.soundEnabled);
+        confetti({
+          particleCount: 55,
+          spread: 65,
+          origin: { y: 0.25 },
+          colors: getPalette(prefs.colorPalette).numberBoxColors.slice(0, 5),
+        });
+        badgeTimerRef.current = setTimeout(() => {
+          setBadgeBanner(null);
+        }, 5500);
+      }
+    }
+  }, [state, archive.activeKey, prefs.soundEnabled, prefs.colorPalette]);
 
   const showToast = (payload) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -322,11 +365,14 @@ export default function App() {
                 {hoveredCell.status === 'missed' && (
                   <span style={{ color: '#b91c1c', fontWeight: 700 }}> · Not completed ✕</span>
                 )}
+                {hoveredCell.status === 'freeze' && (
+                  <span style={{ color: '#0284c7', fontWeight: 700 }}> · Streak Shield ❄️</span>
+                )}
               </span>
             </>
           ) : (
             <span className="status-text-muted">
-              Click any wheel cell or line to edit · Auto-saved locally
+              Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️ Shield
             </span>
           )}
         </div>
@@ -371,6 +417,30 @@ export default function App() {
           </button>
         </div>
       </main>
+
+      {/* Achievement Unlocked Banner */}
+      {badgeBanner && (
+        <div className="no-print badge-unlock-toast" role="status">
+          <span className="badge-unlock-emoji">{badgeBanner.icon}</span>
+          <div className="min-w-0">
+            <div className="badge-unlock-eyebrow">
+              <Trophy className="w-3 h-3" style={{ color: badgeBanner.color }} />
+              <span>Milestone Unlocked!</span>
+            </div>
+            <div className="badge-unlock-name">{badgeBanner.title}</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setBadgeBanner(null);
+              setIsStatsOpen(true);
+            }}
+            className="toast-undo-btn"
+          >
+            View
+          </button>
+        </div>
+      )}
 
       {/* Subtle Toast Feedback (with Undo) */}
       {toast && (

@@ -8,6 +8,7 @@ import {
   Sparkles,
   History,
   BookOpen,
+  Snowflake,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
@@ -15,6 +16,7 @@ import {
   STATUS_COLORS,
   getCheckStatus,
   getNextCheckStatus,
+  getNextDailyCheckStatus,
   getNextMonthlyStatus,
 } from '../utils/habitStatus';
 import {
@@ -77,7 +79,7 @@ export default function MobileTrackerView({
   const toggleDailyCheck = (habitIdx) => {
     const key = `${habitIdx}-${selectedDay}`;
     const prevStatus = getCheckStatus(state.checks?.[key]);
-    const nextVal = getNextCheckStatus(state.checks?.[key]);
+    const nextVal = getNextDailyCheckStatus(state.checks?.[key]);
     const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);
@@ -96,6 +98,17 @@ export default function MobileTrackerView({
         });
       }
     }
+  };
+
+  const toggleDailyFreeze = (habitIdx) => {
+    const key = `${habitIdx}-${selectedDay}`;
+    const curr = getCheckStatus(state.checks?.[key]);
+    const nextVal = curr === 'freeze' ? false : 'freeze';
+    setState({
+      ...state,
+      checks: { ...state.checks, [key]: nextVal },
+    });
+    playPenTickSound(soundEnabled);
   };
 
   const updateDailyName = (idx, name) => {
@@ -320,7 +333,7 @@ export default function MobileTrackerView({
       <section className="mob-section">
         <div className="mob-section-head">
           <h2 className="mob-section-title font-serif italic">Daily Habits</h2>
-          <span className="mob-section-meta">Tap box: ✓ Done · ✕ Missed</span>
+          <span className="mob-section-meta">Tap: ✓ Done · ✕ Missed · ❄️ Shield</span>
         </div>
 
         <div className="mob-habit-list">
@@ -340,12 +353,18 @@ export default function MobileTrackerView({
                       ? deskTheme === 'dark'
                         ? 'rgba(185, 28, 28, 0.22)'
                         : '#fef2f2'
+                      : status === 'freeze'
+                      ? deskTheme === 'dark'
+                        ? 'rgba(2, 132, 199, 0.22)'
+                        : '#e0f2fe'
                       : undefined,
                   borderColor:
                     status === 'done'
                       ? numberBoxColors[idx]
                       : status === 'missed'
                       ? '#fca5a5'
+                      : status === 'freeze'
+                      ? '#38bdf8'
                       : undefined,
                 }}
               >
@@ -371,6 +390,16 @@ export default function MobileTrackerView({
                 />
 
                 <button
+                  type="button"
+                  onClick={() => toggleDailyFreeze(idx)}
+                  aria-label={`Streak shield for ${habit.name || `Habit ${idx + 1}`}`}
+                  title="Rest Day / Streak Shield ❄️"
+                  className={`mob-shield-btn ${status === 'freeze' ? 'is-active' : ''}`}
+                >
+                  <Snowflake className="w-3.5 h-3.5" />
+                </button>
+
+                <button
                   onClick={() => toggleDailyCheck(idx)}
                   aria-label={`Toggle ${habit.name || `Habit ${idx + 1}`} for Day ${selectedDay}`}
                   className={`mob-check-btn ${status ? `is-${status}` : ''}`}
@@ -379,6 +408,8 @@ export default function MobileTrackerView({
                       ? { backgroundColor: STATUS_COLORS.done, borderColor: STATUS_COLORS.done }
                       : status === 'missed'
                       ? { backgroundColor: STATUS_COLORS.missed, borderColor: STATUS_COLORS.missed }
+                      : status === 'freeze'
+                      ? { backgroundColor: STATUS_COLORS.freeze, borderColor: STATUS_COLORS.freeze }
                       : undefined
                   }
                 >
@@ -394,6 +425,13 @@ export default function MobileTrackerView({
                       key={`mob-missed-${idx}-${selectedDay}`}
                       className="w-4 h-4 text-white anim-pop-icon"
                       strokeWidth={3}
+                    />
+                  )}
+                  {status === 'freeze' && (
+                    <Snowflake
+                      key={`mob-freeze-${idx}-${selectedDay}`}
+                      className="w-4 h-4 text-white anim-pop-icon"
+                      strokeWidth={2.5}
                     />
                   )}
                 </button>
