@@ -31,6 +31,8 @@ body {
 /* ========================================================================== */
 .app-shell {
   min-height: 100vh;
+  max-width: 100vw;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   background-color: #efece6;
@@ -47,6 +49,7 @@ body {
   align-items: center;
   justify-content: flex-start;
   overflow: auto;
+  width: 100%;
   padding: 12px 8px 72px 8px;
 }
 
@@ -59,12 +62,14 @@ body {
 .sheet-viewport-wrapper {
   display: flex;
   justify-content: center;
-  width: 100%;
+  width: fit-content;
+  min-width: 100%;
 }
 
 /* A4 Landscape Paper Sheet (297mm x 210mm) */
 .paper-page {
   aspect-ratio: 297 / 210;
+  margin: 0 auto;
   background-color: #ffffff;
   border-radius: 3px;
   border: 1px solid rgba(180, 174, 162, 0.55);
@@ -170,12 +175,38 @@ body {
   flex-shrink: 0;
 }
 
-.tb-desktop-export {
+.tb-actions .tb-studio-tools {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.tb-actions .tb-desktop-export {
   display: none;
 }
 
 .tb-mobile-menu-btn {
   display: inline-flex;
+}
+
+.tb-mobile-tools-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 8px 12px;
+  border-top: 1px solid #ece8e0;
+  background: rgba(248, 246, 241, 0.96);
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.tb-mobile-tools-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.tb-mobile-tools-strip .tb-btn {
+  flex-shrink: 0;
 }
 
 .tb-tablet-strip {
@@ -461,8 +492,14 @@ body {
     gap: 10px;
     flex-wrap: nowrap;
   }
-  .tb-desktop-export {
+  .tb-actions .tb-studio-tools {
+    display: flex;
+  }
+  .tb-actions .tb-desktop-export {
     display: inline-flex;
+  }
+  .tb-mobile-tools-strip {
+    display: none;
   }
   .tb-tablet-strip .tb-tablet-export {
     display: none;
@@ -1870,9 +1907,10 @@ body {
 
 .vibes-popover {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(100% + 6px);
+  right: 12px;
   width: 288px;
+  max-width: calc(100vw - 24px);
   background: #ffffff;
   border: 1px solid #dedad2;
   border-radius: 14px;
@@ -1880,6 +1918,16 @@ body {
   padding: 12px;
   z-index: 60;
   color: #1c1917;
+}
+
+@media (max-width: 639px) {
+  .vibes-popover {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 340px;
+    margin: 0 auto;
+  }
 }
 
 .vibes-pop-head {
@@ -2304,6 +2352,7 @@ body[data-desk-theme='dark'] {
 
 .app-shell[data-desk-theme='dark'] .tb-badge-a4,
 .app-shell[data-desk-theme='dark'] .tb-tablet-strip,
+.app-shell[data-desk-theme='dark'] .tb-mobile-tools-strip,
 .app-shell[data-desk-theme='dark'] .tb-mobile-viewbar {
   background: #171c26;
   border-color: #2a3242;

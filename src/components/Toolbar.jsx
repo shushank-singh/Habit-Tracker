@@ -85,8 +85,6 @@ export default function Toolbar({
   onOpenStats,
   onNotify,
   svgRef,
-  mobileView,
-  setMobileView,
   isMobileMenuOpen,
   setIsMobileMenuOpen,
 }) {
@@ -101,6 +99,7 @@ export default function Toolbar({
   useEffect(() => {
     if (!isVibesOpen) return;
     const handleOutside = (e) => {
+      if (e.target.closest?.('[data-vibes-trigger="true"]')) return;
       if (vibesWrapRef.current && !vibesWrapRef.current.contains(e.target)) {
         setIsVibesOpen(false);
       }
@@ -355,7 +354,8 @@ export default function Toolbar({
           title="Studio Paper (Light)"
           aria-label="Studio Paper Theme"
         >
-          <Sun className="w-3.5 h-3.5" />
+          <span>☀️</span>
+          <span>Light</span>
         </button>
         <div className="tb-seg-divider" />
         <button
@@ -364,7 +364,8 @@ export default function Toolbar({
           title="Vintage Kraft (Warm Sepia)"
           aria-label="Vintage Kraft Theme"
         >
-          <ScrollText className="w-3.5 h-3.5" />
+          <span>📜</span>
+          <span>Kraft</span>
         </button>
         <div className="tb-seg-divider" />
         <button
@@ -373,7 +374,8 @@ export default function Toolbar({
           title="Night Desk (Dark Mode)"
           aria-label="Night Desk Theme"
         >
-          <Moon className="w-3.5 h-3.5" />
+          <span>🌙</span>
+          <span>Dark</span>
         </button>
       </div>
 
@@ -429,143 +431,60 @@ export default function Toolbar({
 
           {/* Right Actions */}
           <div className="tb-actions">
-            {/* Vibes: Mood & Stickers Popover */}
-            <div ref={vibesWrapRef} className="relative tb-vibes-wrap">
+            <div className="tb-studio-tools">
+              {/* Vibes: Mood & Stickers */}
               <button
+                data-vibes-trigger="true"
                 onClick={() => setIsVibesOpen((o) => !o)}
                 className={`tb-btn ${isVibesOpen ? 'is-active-pill' : ''}`}
                 title="Daily Mood Tracker & Journal Stickers"
               >
-                <SmilePlus className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
-                <span className="tb-vibes-label">Stickers & Mood</span>
+                <span aria-hidden="true">🎨</span>
+                <span>Stickers</span>
               </button>
 
-              {isVibesOpen && (
-                <div className="vibes-popover" onClick={(e) => e.stopPropagation()}>
-                  <div className="vibes-pop-head">
-                    <span className="font-serif italic vibes-pop-title">Journal Vibes</span>
-                    <button
-                      onClick={() => setIsVibesOpen(false)}
-                      className="stats-close-btn"
-                      aria-label="Close Vibes"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+              <button
+                onClick={onOpenJournal}
+                className="tb-btn"
+                title="Daily Journal & Reflection Notes"
+              >
+                <span aria-hidden="true">📝</span>
+                <span>Journal</span>
+                {journalCount > 0 && (
+                  <span className="tb-arch-count">{journalCount}</span>
+                )}
+              </button>
 
-                  {/* Daily Mood Quick Logger */}
-                  <div className="vibes-section">
-                    <div className="vibes-section-head">
-                      <span className="vibes-label">Daily Mood</span>
-                      <select
-                        value={vibeDay}
-                        onChange={(e) => setVibeDay(Number(e.target.value))}
-                        className="vibes-day-select"
-                        aria-label="Select day for mood"
-                      >
-                        {Array.from({ length: totalDays }, (_, i) => (
-                          <option key={`vday-${i + 1}`} value={i + 1}>
-                            Day {i + 1}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="vibes-mood-grid">
-                      {MOOD_OPTIONS.map((m) => {
-                        const isPicked = state.moods?.[vibeDay] === m.id;
-                        return (
-                          <button
-                            key={m.id}
-                            onClick={() => handleSetDayMood(vibeDay, m.id)}
-                            className={`vibes-mood-btn ${isPicked ? 'is-picked' : ''}`}
-                            style={isPicked ? { borderColor: m.color, backgroundColor: `${m.color}20` } : undefined}
-                            title={m.label}
-                          >
-                            <span className="text-base leading-none">{m.emoji}</span>
-                            <span className="vibes-mood-name">{m.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              <button
+                onClick={onToggleFocus}
+                className={`tb-btn ${isFocusOpen || timerStatus?.isRunning ? 'is-active-pill' : ''}`}
+                title="Built-in Pomodoro Focus Timer"
+              >
+                <span aria-hidden="true">🍅</span>
+                {timerStatus?.isRunning ? (
+                  <span className="tb-timer-live">{timerStatus.formatted}</span>
+                ) : (
+                  <span>Focus</span>
+                )}
+              </button>
 
-                  {/* Aesthetic Stickers Tray */}
-                  <div className="vibes-section">
-                    <div className="vibes-section-head">
-                      <span className="vibes-label">Drop Stickers on Sheet</span>
-                      {(state.stickers?.length || 0) > 0 && (
-                        <button
-                          onClick={handleClearStickers}
-                          className="vibes-clear-btn"
-                          title="Remove all stickers"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Clear ({state.stickers.length})</span>
-                        </button>
-                      )}
-                    </div>
-                    <div className="vibes-sticker-grid">
-                      {STICKER_PACK.map((emoji) => (
-                        <button
-                          key={emoji}
-                          onClick={() => handleAddSticker(emoji)}
-                          className="vibes-sticker-btn"
-                          title={`Add ${emoji} sticker to sheet`}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                    <p className="vibes-hint">
-                      Tip: Drag any sticker on the A4 sheet to move it, or double-click to remove!
-                    </p>
-                  </div>
-                </div>
-              )}
+              <button
+                onClick={onOpenArchive}
+                className="tb-btn"
+                title="Multi-Month Archive & History"
+              >
+                <span aria-hidden="true">🗓️</span>
+                <span>Archive</span>
+                {archiveCount > 1 && (
+                  <span className="tb-arch-count">{archiveCount}</span>
+                )}
+              </button>
+
+              <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
+                <span aria-hidden="true">📊</span>
+                <span>Stats</span>
+              </button>
             </div>
-
-            <button
-              onClick={onOpenJournal}
-              className="tb-btn"
-              title="Daily Journal & Reflection Notes"
-            >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
-              <span className="tb-vibes-label">Journal</span>
-              {journalCount > 0 && (
-                <span className="tb-arch-count">{journalCount}</span>
-              )}
-            </button>
-
-            <button
-              onClick={onToggleFocus}
-              className={`tb-btn ${isFocusOpen || timerStatus?.isRunning ? 'is-active-pill' : ''}`}
-              title="Built-in Pomodoro Focus Timer"
-            >
-              <Timer className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
-              {timerStatus?.isRunning ? (
-                <span className="tb-timer-live">{timerStatus.formatted}</span>
-              ) : (
-                <span className="tb-vibes-label">Focus</span>
-              )}
-            </button>
-
-            <button
-              onClick={onOpenArchive}
-              className="tb-btn"
-              title="Multi-Month Archive & History"
-            >
-              <History className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
-              <span className="tb-vibes-label">Archive</span>
-              {archiveCount > 1 && (
-                <span className="tb-arch-count">{archiveCount}</span>
-              )}
-            </button>
-
-            <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
-              <BarChart2 className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
-              <span className="tb-stats-label-full">Stats & Streaks</span>
-              <span className="tb-stats-label-short">Stats</span>
-            </button>
 
             <div className="tb-seg-group tb-desktop-export">
               <button
@@ -654,26 +573,126 @@ export default function Toolbar({
           </div>
         </div>
 
-        {/* Mobile View Switcher (< 768px only) */}
-        <div className="tb-mobile-viewbar">
-          <div className="tb-view-switch">
-            <button
-              onClick={() => setMobileView?.('checkin')}
-              className={`tb-view-tab ${mobileView === 'checkin' ? 'is-active' : ''}`}
-            >
-              <LayoutList className="w-3.5 h-3.5" />
-              <span>Daily Check-In</span>
-            </button>
-            <button
-              onClick={() => setMobileView?.('sheet')}
-              className={`tb-view-tab ${mobileView === 'sheet' ? 'is-active' : ''}`}
-            >
-              <CircleDot className="w-3.5 h-3.5" />
-              <span>A4 Wheel</span>
-            </button>
-          </div>
+        {/* Mobile Quick Studio Tools Strip (< 1024px) */}
+        <div className="tb-mobile-tools-strip">
+          <button
+            data-vibes-trigger="true"
+            onClick={() => {
+              setIsMobileMenuOpen?.(false);
+              setIsVibesOpen((o) => !o);
+            }}
+            className={`tb-btn ${isVibesOpen ? 'is-active-pill' : ''}`}
+          >
+            <span aria-hidden="true">🎨</span>
+            <span>Stickers</span>
+          </button>
+          <button onClick={onOpenJournal} className="tb-btn">
+            <span aria-hidden="true">📝</span>
+            <span>Journal</span>
+            {journalCount > 0 && <span className="tb-arch-count">{journalCount}</span>}
+          </button>
+          <button
+            onClick={onToggleFocus}
+            className={`tb-btn ${isFocusOpen || timerStatus?.isRunning ? 'is-active-pill' : ''}`}
+          >
+            <span aria-hidden="true">🍅</span>
+            <span>{timerStatus?.isRunning ? timerStatus.formatted : 'Focus'}</span>
+          </button>
+          <button onClick={onOpenArchive} className="tb-btn">
+            <span aria-hidden="true">🗓️</span>
+            <span>Archive</span>
+            {archiveCount > 1 && <span className="tb-arch-count">{archiveCount}</span>}
+          </button>
+          <button onClick={onOpenStats} className="tb-btn">
+            <span aria-hidden="true">📊</span>
+            <span>Stats</span>
+          </button>
           <span className="tb-mobile-pct">{completionPct}% done</span>
         </div>
+
+        {/* Shared Vibes Popover (Works on Desktop, Tablet & Mobile) */}
+        {isVibesOpen && (
+          <div ref={vibesWrapRef} className="vibes-popover" onClick={(e) => e.stopPropagation()}>
+            <div className="vibes-pop-head">
+              <span className="font-serif italic vibes-pop-title">Journal Vibes</span>
+              <button
+                onClick={() => setIsVibesOpen(false)}
+                className="stats-close-btn"
+                aria-label="Close Vibes"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Daily Mood Quick Logger */}
+            <div className="vibes-section">
+              <div className="vibes-section-head">
+                <span className="vibes-label">Daily Mood</span>
+                <select
+                  value={vibeDay}
+                  onChange={(e) => setVibeDay(Number(e.target.value))}
+                  className="vibes-day-select"
+                  aria-label="Select day for mood"
+                >
+                  {Array.from({ length: totalDays }, (_, i) => (
+                    <option key={`vday-${i + 1}`} value={i + 1}>
+                      Day {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="vibes-mood-grid">
+                {MOOD_OPTIONS.map((m) => {
+                  const isPicked = state.moods?.[vibeDay] === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => handleSetDayMood(vibeDay, m.id)}
+                      className={`vibes-mood-btn ${isPicked ? 'is-picked' : ''}`}
+                      style={isPicked ? { borderColor: m.color, backgroundColor: `${m.color}20` } : undefined}
+                      title={m.label}
+                    >
+                      <span className="text-base leading-none">{m.emoji}</span>
+                      <span className="vibes-mood-name">{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Aesthetic Stickers Tray */}
+            <div className="vibes-section">
+              <div className="vibes-section-head">
+                <span className="vibes-label">Drop Stickers on Sheet</span>
+                {(state.stickers?.length || 0) > 0 && (
+                  <button
+                    onClick={handleClearStickers}
+                    className="vibes-clear-btn"
+                    title="Remove all stickers"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Clear ({state.stickers.length})</span>
+                  </button>
+                )}
+              </div>
+              <div className="vibes-sticker-grid">
+                {STICKER_PACK.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => handleAddSticker(emoji)}
+                    className="vibes-sticker-btn"
+                    title={`Add ${emoji} sticker to sheet`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <p className="vibes-hint">
+                Tip: Drag any sticker on the A4 sheet to move it, or double-click to remove!
+              </p>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Mobile Customize & Export Bottom Sheet (< 768px) */}

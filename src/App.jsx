@@ -3,7 +3,6 @@ import HabitTrackerSheet, {
   SAMPLE_INITIAL_STATE,
   BLANK_INITIAL_STATE,
 } from './components/HabitTrackerSheet';
-import MobileTrackerView from './components/MobileTrackerView';
 import Toolbar from './components/Toolbar';
 import StatsDrawer from './components/StatsDrawer';
 import MonthArchiveModal from './components/MonthArchiveModal';
@@ -60,7 +59,6 @@ export default function App() {
     mode: 'focus',
     formatted: '25:00',
   });
-  const [mobileView, setMobileView] = useState('checkin'); // 'checkin' | 'sheet'
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [hoveredCell, setHoveredCell] = useState(null);
@@ -350,43 +348,18 @@ export default function App() {
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
-        mobileView={mobileView}
-        setMobileView={setMobileView}
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}
       />
 
       {/* Main Desk Workspace */}
       <main className="app-main">
-        {/* Mobile-First Daily Check-In View (< 768px when mobileView === 'checkin') */}
-        {mobileView === 'checkin' && (
-          <div className="no-print mob-only-view">
-            <MobileTrackerView
-              state={state}
-              setState={setState}
-              inkColor={prefs.inkColor}
-              fontStyle={prefs.fontStyle}
-              soundEnabled={prefs.soundEnabled}
-              deskTheme={prefs.deskTheme || 'light'}
-              colorPalette={prefs.colorPalette || 'classic'}
-              archiveCount={Object.keys(archive.sheets || {}).length}
-              onOpenArchive={() => setIsArchiveOpen(true)}
-              onOpenJournal={handleOpenJournal}
-              onOpenControls={() => setIsMobileMenuOpen(true)}
-            />
-          </div>
-        )}
-
-        {/* Full A4 Landscape Sheet (Always visible on >= 768px & Print; toggled on < 768px) */}
-        <div
-          className={`sheet-viewport-wrapper ${
-            mobileView === 'checkin' ? 'is-mobile-hidden' : ''
-          }`}
-        >
+        {/* Full A4 Landscape Sheet (Same on Desktop, Tablet & Mobile) */}
+        <div className="sheet-viewport-wrapper">
           <div
             className="paper-page"
             style={{
-              width: `calc(min(1160px, 95vw) * ${zoomLevel})`,
+              width: `calc(min(1160px, 96vw) * ${zoomLevel})`,
             }}
           >
             <HabitTrackerSheet
@@ -433,12 +406,8 @@ export default function App() {
           )}
         </div>
 
-        {/* Bottom-Right Frosted Zoom Dock (Hidden on Mobile Check-In tab) */}
-        <div
-          className={`no-print floating-zoom-dock ${
-            mobileView === 'checkin' ? 'is-mobile-hidden-dock' : ''
-          }`}
-        >
+        {/* Bottom-Right Frosted Zoom Dock */}
+        <div className="no-print floating-zoom-dock">
           <button
             onClick={() => handleZoom(-0.2)}
             className="zoom-btn"
