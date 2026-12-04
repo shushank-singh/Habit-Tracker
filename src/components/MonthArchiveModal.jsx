@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   X,
   History,
@@ -8,6 +8,9 @@ import {
   Calendar,
   Sparkles,
   ArrowRight,
+  Download,
+  Upload,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   MONTH_LIST,
@@ -25,6 +28,8 @@ export default function MonthArchiveModal({
   onSelectMonthKey,
   onCreateOrOpenMonth,
   onDeleteMonthKey,
+  onExportBackup,
+  onRestoreBackup,
 }) {
   const currentYear = new Date().getFullYear();
   const activeSheet = archive?.sheets?.[archive?.activeKey];
@@ -39,6 +44,8 @@ export default function MonthArchiveModal({
     return currIdx === 11 ? baseYear + 1 : baseYear;
   });
   const [carryOverHabits, setCarryOverHabits] = useState(true);
+  const [restoreMode, setRestoreMode] = useState('replace');
+  const fileInputRef = useRef(null);
 
   if (!isOpen) return null;
 
@@ -275,6 +282,67 @@ export default function MonthArchiveModal({
                 </div>
               );
             })}
+          </div>
+
+          {/* JSON Backup & Restore Safety Card */}
+          <div className="archive-backup-card">
+            <div className="archive-backup-head">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
+                <div>
+                  <div className="archive-backup-title">JSON Backup & Restore</div>
+                  <div className="archive-backup-sub">
+                    Save all {entries.length} {entries.length === 1 ? 'month' : 'months'}, moods, stickers & settings locally
+                  </div>
+                </div>
+              </div>
+              <select
+                value={restoreMode}
+                onChange={(e) => setRestoreMode(e.target.value)}
+                className="vibes-day-select"
+                aria-label="Restore mode"
+                title="Choose whether restore replaces all months or merges into current archive"
+              >
+                <option value="replace">Replace all</option>
+                <option value="merge">Merge months</option>
+              </select>
+            </div>
+
+            <div className="archive-backup-actions">
+              <button
+                type="button"
+                onClick={() => onExportBackup?.()}
+                className="archive-backup-btn"
+              >
+                <Download className="w-3.5 h-3.5" style={{ color: accentColor }} />
+                <span>Download Backup (.json)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="archive-backup-btn"
+              >
+                <Upload className="w-3.5 h-3.5" style={{ color: accentColor }} />
+                <span>Restore from .json</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden-file-input"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const ok = onRestoreBackup?.(String(reader.result || ''), restoreMode);
+                    if (ok) onClose();
+                  };
+                  reader.readAsText(file);
+                  e.target.value = '';
+                }}
+              />
+            </div>
           </div>
         </div>
       </div>

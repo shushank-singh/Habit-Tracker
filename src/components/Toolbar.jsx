@@ -22,6 +22,7 @@ import {
   History,
   BookOpen,
   Timer,
+  Upload,
 } from 'lucide-react';
 import { exportToPNG, exportToSVG } from '../utils/export';
 import { getCheckStatus } from '../utils/habitStatus';
@@ -79,6 +80,8 @@ export default function Toolbar({
   isFocusOpen = false,
   onToggleFocus,
   timerStatus,
+  onExportBackup,
+  onRestoreBackup,
   onOpenStats,
   onNotify,
   svgRef,
@@ -90,6 +93,7 @@ export default function Toolbar({
   const [isVibesOpen, setIsVibesOpen] = useState(false);
   const [vibeDay, setVibeDay] = useState(1);
   const vibesWrapRef = useRef(null);
+  const backupFileRef = useRef(null);
 
   const activePalette = getPalette(colorPalette);
   const activeDesk = getDeskTheme(deskTheme);
@@ -580,6 +584,27 @@ export default function Toolbar({
               >
                 <span>SVG</span>
               </button>
+              <div className="tb-seg-divider" />
+              <button
+                onClick={() => {
+                  onExportBackup?.();
+                  setIsMobileMenuOpen?.(false);
+                }}
+                className="tb-seg-btn"
+                title="Download Full JSON Backup (All months & preferences)"
+              >
+                <span>JSON</span>
+              </button>
+              <div className="tb-seg-divider" />
+              <button
+                onClick={() => backupFileRef.current?.click()}
+                className="tb-seg-btn"
+                title="Restore from .json Backup File"
+                aria-label="Restore JSON Backup"
+              >
+                <Upload className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+                <span>Restore</span>
+              </button>
             </div>
 
             {/* Mobile-only Customize / Export Sheet button (< 768px) */}
@@ -605,10 +630,10 @@ export default function Toolbar({
           </div>
         </div>
 
-        {/* Tablet scrollable strip (768px..1023px only) */}
+        {/* Tablet & Compact Desktop controls strip (768px..1559px) */}
         <div className="tb-tablet-strip">
           {renderControlsCluster()}
-          <div className="tb-seg-group">
+          <div className="tb-seg-group tb-tablet-export">
             <button onClick={handleExportPNG} className="tb-seg-btn">
               <Download className="w-3.5 h-3.5 text-stone-500 shrink-0" />
               <span>PNG</span>
@@ -616,6 +641,15 @@ export default function Toolbar({
             <div className="tb-seg-divider" />
             <button onClick={handleExportSVG} className="tb-seg-btn">
               <span>SVG</span>
+            </button>
+            <div className="tb-seg-divider" />
+            <button onClick={() => onExportBackup?.()} className="tb-seg-btn" title="Export JSON Backup">
+              <span>JSON</span>
+            </button>
+            <div className="tb-seg-divider" />
+            <button onClick={() => backupFileRef.current?.click()} className="tb-seg-btn" title="Restore JSON Backup">
+              <Upload className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+              <span>Restore</span>
             </button>
           </div>
         </div>
@@ -835,10 +869,50 @@ export default function Toolbar({
                   <span>A4 PDF</span>
                 </button>
               </div>
+
+              {/* JSON Backup & Restore */}
+              <div className="mob-sheet-actions-grid">
+                <button
+                  onClick={() => {
+                    onExportBackup?.();
+                    setIsMobileMenuOpen?.(false);
+                  }}
+                  className="mob-sheet-action-btn"
+                >
+                  <Download className="w-4 h-4" style={{ color: activePalette.themeColors.tealBanner }} />
+                  <span>Backup (.json)</span>
+                </button>
+                <button
+                  onClick={() => backupFileRef.current?.click()}
+                  className="mob-sheet-action-btn"
+                >
+                  <Upload className="w-4 h-4" style={{ color: activePalette.themeColors.tealBanner }} />
+                  <span>Restore (.json)</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Shared Hidden File Input for JSON Backup Restore (Desktop, Tablet & Mobile) */}
+      <input
+        ref={backupFileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden-file-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const ok = onRestoreBackup?.(String(reader.result || ''), 'replace');
+            if (ok) setIsMobileMenuOpen?.(false);
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        }}
+      />
     </>
   );
 }

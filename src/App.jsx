@@ -23,6 +23,10 @@ import {
   parseMonthIndex,
   getDaysForMonth,
 } from './utils/archive';
+import {
+  exportBackupToJSON,
+  parseAndValidateBackup,
+} from './utils/backup';
 
 export default function App() {
   const [archive, setArchive] = useState(() => loadArchiveStore(SAMPLE_INITIAL_STATE));
@@ -267,6 +271,56 @@ export default function App() {
     });
   };
 
+  const handleExportBackup = () => {
+    const count = exportBackupToJSON({ archive, prefs });
+    showToast({
+      text: `Exported JSON backup (${count} ${count === 1 ? 'month' : 'months'} + settings)`,
+    });
+  };
+
+  const handleRestoreBackup = (rawJsonText, mode = 'replace') => {
+    const result = parseAndValidateBackup(rawJsonText, SAMPLE_INITIAL_STATE);
+    if (!result.ok) {
+      showToast({ text: result.error });
+      return false;
+    }
+
+    const prevArchive = archive;
+    const prevPrefs = prefs;
+
+    if (mode === 'merge') {
+      const mergedSheets = {
+        ...(archive.sheets || {}),
+        ...(result.archive.sheets || {}),
+      };
+      const nextActiveKey = mergedSheets[result.archive.activeKey]
+        ? result.archive.activeKey
+        : archive.activeKey;
+      setArchive({
+        activeKey: nextActiveKey,
+        sheets: mergedSheets,
+      });
+    } else {
+      setArchive(result.archive);
+    }
+
+    if (result.prefs) {
+      setPrefs((p) => ({ ...p, ...result.prefs }));
+    }
+
+    showToast({
+      text:
+        mode === 'merge'
+          ? `Merged ${result.monthCount} ${result.monthCount === 1 ? 'month' : 'months'} from backup`
+          : `Restored ${result.monthCount} ${result.monthCount === 1 ? 'month' : 'months'} from backup`,
+      undo: () => {
+        setArchive(prevArchive);
+        setPrefs(prevPrefs);
+      },
+    });
+    return true;
+  };
+
   return (
     <div className="app-shell" data-desk-theme={prefs.deskTheme || 'light'}>
       {/* Top Studio Navigation & Controls */}
@@ -291,6 +345,8 @@ export default function App() {
         isFocusOpen={isFocusOpen}
         onToggleFocus={() => setIsFocusOpen((o) => !o)}
         timerStatus={timerStatus}
+        onExportBackup={handleExportBackup}
+        onRestoreBackup={handleRestoreBackup}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -482,6 +538,8 @@ export default function App() {
         onSelectMonthKey={handleSelectMonthKey}
         onCreateOrOpenMonth={handleCreateOrOpenMonth}
         onDeleteMonthKey={handleDeleteMonthKey}
+        onExportBackup={handleExportBackup}
+        onRestoreBackup={handleRestoreBackup}
       />
 
       {/* Daily Journal & Reflections Modal */}

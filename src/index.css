@@ -121,13 +121,14 @@ body {
 }
 
 .tb-main-row {
-  max-width: 1440px;
+  max-width: 1640px;
   margin: 0 auto;
   padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .tb-brand {
@@ -458,14 +459,12 @@ body {
   .tb-main-row {
     padding: 8px 18px;
     gap: 10px;
-  }
-  .tb-desktop-controls {
-    display: flex;
+    flex-wrap: nowrap;
   }
   .tb-desktop-export {
     display: inline-flex;
   }
-  .tb-tablet-strip {
+  .tb-tablet-strip .tb-tablet-export {
     display: none;
   }
   .tb-stats-label-full {
@@ -484,6 +483,15 @@ body {
     display: inline;
   }
   .tb-stats-label-short {
+    display: none;
+  }
+}
+
+@media (min-width: 1560px) {
+  .tb-desktop-controls {
+    display: flex;
+  }
+  .tb-tablet-strip {
     display: none;
   }
 }
@@ -3662,4 +3670,89 @@ body[data-desk-theme='dark'] {
 .app-shell[data-desk-theme='dark'] .stats-wsum-tag.is-active {
   background: rgba(45, 212, 191, 0.16);
   color: #5eead4;
+}
+
+/* ========================================================================== */
+/* JSON BACKUP & RESTORE CONTROLS                                             */
+/* ========================================================================== */
+.hidden-file-input {
+  display: none;
+}
+
+.archive-backup-card {
+  background: #ffffff;
+  border: 1px solid #e4e0d8;
+  border-radius: 13px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.archive-backup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.archive-backup-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.archive-backup-sub {
+  font-size: 11px;
+  color: #78716c;
+}
+
+.archive-backup-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.archive-backup-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #292524;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+.archive-backup-btn:hover {
+  background: #f0ece3;
+  border-color: #c7c1b5;
+}
+
+.app-shell[data-desk-theme='dark'] .archive-backup-card {
+  background: #1b2230;
+  border-color: #2d3748;
+}
+
+.app-shell[data-desk-theme='dark'] .archive-backup-title {
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .archive-backup-sub {
+  color: #94a3b8;
+}
+
+.app-shell[data-desk-theme='dark'] .archive-backup-btn {
+  background: #242b38;
+  border-color: #364154;
+  color: #e2e8f0;
+}
+.app-shell[data-desk-theme='dark'] .archive-backup-btn:hover {
+  background: #2d3647;
 }
