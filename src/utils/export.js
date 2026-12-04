@@ -41,7 +41,7 @@ export function exportToSVG(svgElement, filename = 'habit-tracker-a4.svg') {
   document.body.removeChild(downloadLink);
 }
 
-export function exportToPNG(svgElement, filename = 'habit-tracker-a4.png') {
+export function exportToPNG(svgElement, filename = 'habit-tracker-a4.png', bgColor = '#ffffff') {
   if (!svgElement) return;
   const serializer = new XMLSerializer();
   const source = normalizeSvgAttributes(
@@ -60,7 +60,7 @@ export function exportToPNG(svgElement, filename = 'habit-tracker-a4.png') {
     canvas.height = A4_PNG_HEIGHT;
 
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, A4_PNG_WIDTH, A4_PNG_HEIGHT);
 

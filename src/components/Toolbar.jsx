@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Printer,
   Download,
@@ -13,9 +13,23 @@ import {
   X,
   LayoutList,
   CircleDot,
+  Sun,
+  Moon,
+  ScrollText,
+  Palette,
+  SmilePlus,
+  Trash2,
 } from 'lucide-react';
 import { exportToPNG, exportToSVG } from '../utils/export';
 import { getCheckStatus } from '../utils/habitStatus';
+import {
+  COLOR_PALETTES,
+  DESK_THEMES,
+  MOOD_OPTIONS,
+  STICKER_PACK,
+  getDeskTheme,
+  getPalette,
+} from '../utils/themes';
 import { SAMPLE_INITIAL_STATE, BLANK_INITIAL_STATE } from './HabitTrackerSheet';
 
 const INK_PALETTES = [
@@ -50,6 +64,10 @@ export default function Toolbar({
   setFontStyle,
   soundEnabled,
   setSoundEnabled,
+  deskTheme,
+  setDeskTheme,
+  colorPalette,
+  setColorPalette,
   onOpenStats,
   onNotify,
   svgRef,
@@ -58,6 +76,28 @@ export default function Toolbar({
   isMobileMenuOpen,
   setIsMobileMenuOpen,
 }) {
+  const [isVibesOpen, setIsVibesOpen] = useState(false);
+  const [vibeDay, setVibeDay] = useState(1);
+  const vibesWrapRef = useRef(null);
+
+  const activePalette = getPalette(colorPalette);
+  const activeDesk = getDeskTheme(deskTheme);
+
+  useEffect(() => {
+    if (!isVibesOpen) return;
+    const handleOutside = (e) => {
+      if (vibesWrapRef.current && !vibesWrapRef.current.contains(e.target)) {
+        setIsVibesOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isVibesOpen]);
+
+  useEffect(() => {
+    const maxDays = state.monthType || 31;
+    if (vibeDay > maxDays) setVibeDay(maxDays);
+  }, [state.monthType, vibeDay]);
   const matchedMonth = MONTHS.find(
     (m) => m.name.toLowerCase() === (state.month || '').trim().toLowerCase()
   );
@@ -106,7 +146,7 @@ export default function Toolbar({
 
   const handleExportPNG = () => {
     if (svgRef.current) {
-      exportToPNG(svgRef.current, `${fileSlug}-a4-habit-tracker.png`);
+      exportToPNG(svgRef.current, `${fileSlug}-a4-habit-tracker.png`, activeDesk.paperBg);
       setIsMobileMenuOpen?.(false);
       onNotify?.({ text: 'Exported A4 PNG (3508 × 2480)' });
     }
@@ -141,6 +181,55 @@ export default function Toolbar({
     onNotify?.({
       text: 'Sheet cleared',
       undo: () => setState(prevState),
+    });
+  };
+
+  const handleSetDayMood = (day, moodId) => {
+    const currentMood = state.moods?.[day];
+    const nextMoods = { ...(state.moods || {}) };
+    if (currentMood === moodId) {
+      delete nextMoods[day];
+    } else {
+      nextMoods[day] = moodId;
+    }
+    setState({ ...state, moods: nextMoods });
+  };
+
+  const handleAddSticker = (emoji) => {
+    const existing = state.stickers || [];
+    // Smart aesthetic anchor spots around open margins / corners / center ring
+    const spots = [
+      { x: 95, y: 785, rot: -10 },
+      { x: 732, y: 792, rot: 8 },
+      { x: 1188, y: 158, rot: 12 },
+      { x: 1185, y: 845, rot: -8 },
+      { x: 780, y: 145, rot: 6 },
+      { x: 642, y: 805, rot: -12 },
+      { x: 185, y: 810, rot: 10 },
+      { x: 830, y: 615, rot: -6 },
+    ];
+    const spot = spots[existing.length % spots.length];
+    const jitterX = ((existing.length * 17) % 24) - 12;
+    const jitterY = ((existing.length * 13) % 20) - 10;
+    const newSticker = {
+      id: `stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      emoji,
+      x: spot.x + jitterX,
+      y: spot.y + jitterY,
+      scale: 1,
+      rotation: spot.rot,
+    };
+    setState({ ...state, stickers: [...existing, newSticker] });
+    onNotify?.({ text: `Added ${emoji} sticker · Drag it anywhere on the sheet!` });
+  };
+
+  const handleClearStickers = () => {
+    const prevStickers = state.stickers || [];
+    if (prevStickers.length === 0) return;
+    setState({ ...state, stickers: [] });
+    onNotify?.({
+      text: 'Cleared all stickers',
+      undo: () => setState((curr) => ({ ...curr, stickers: prevStickers })),
     });
   };
 
@@ -225,26 +314,78 @@ export default function Toolbar({
         aria-label={soundEnabled ? 'Mute Pen Tick Sound' : 'Enable Pen Tick Sound'}
       >
         {soundEnabled ? (
-          <Volume2 className="w-3.5 h-3.5" style={{ color: '#1D9589' }} />
+          <Volume2 className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
         ) : (
           <VolumeX className="w-3.5 h-3.5 text-stone-400" />
         )}
       </button>
+
+      {/* Desk Theme Switcher (Light / Sepia / Dark) */}
+      <div className="tb-seg-group tb-theme-seg" title="Desk & Paper Theme">
+        <button
+          onClick={() => setDeskTheme('light')}
+          className={`tb-seg-btn tb-theme-btn ${deskTheme === 'light' ? 'is-active' : ''}`}
+          title="Studio Paper (Light)"
+          aria-label="Studio Paper Theme"
+        >
+          <Sun className="w-3.5 h-3.5" />
+        </button>
+        <div className="tb-seg-divider" />
+        <button
+          onClick={() => setDeskTheme('sepia')}
+          className={`tb-seg-btn tb-theme-btn ${deskTheme === 'sepia' ? 'is-active' : ''}`}
+          title="Vintage Kraft (Warm Sepia)"
+          aria-label="Vintage Kraft Theme"
+        >
+          <ScrollText className="w-3.5 h-3.5" />
+        </button>
+        <div className="tb-seg-divider" />
+        <button
+          onClick={() => setDeskTheme('dark')}
+          className={`tb-seg-btn tb-theme-btn ${deskTheme === 'dark' ? 'is-active' : ''}`}
+          title="Night Desk (Dark Mode)"
+          aria-label="Night Desk Theme"
+        >
+          <Moon className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* Custom Color Palette Selector */}
+      <div className="tb-pill tb-palette-pill" title="Color Palette">
+        <Palette className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+        <select
+          value={colorPalette}
+          onChange={(e) => setColorPalette(e.target.value)}
+          aria-label="Select Color Palette"
+          className="tb-select"
+        >
+          {Object.values(COLOR_PALETTES).map((pal) => (
+            <option key={pal.id} value={pal.id}>
+              {pal.emoji} {pal.name}
+            </option>
+          ))}
+        </select>
+      </div>
     </>
   );
 
   return (
     <>
       <header className="no-print tb-header">
-        <div className="tb-accent-bar" />
+        <div
+          className="tb-accent-bar"
+          style={{
+            background: `linear-gradient(90deg, ${activePalette.themeColors.goldBanner} 0%, ${activePalette.themeColors.goldBanner} 52%, ${activePalette.themeColors.tealBanner} 52%, ${activePalette.themeColors.tealBanner} 100%)`,
+          }}
+        />
         <div className="tb-main-row">
           {/* Brand */}
           <div className="tb-brand">
             <svg width="21" height="21" viewBox="0 0 24 24" className="shrink-0" aria-hidden="true">
-              <path d="M12 2 A10 10 0 1 1 2 12" fill="none" stroke="#1D9589" strokeWidth="3.2" strokeLinecap="round" />
-              <path d="M12 5.5 A6.5 6.5 0 1 1 5.5 12" fill="none" stroke="#D4C467" strokeWidth="3" strokeLinecap="round" />
-              <rect x="4" y="4" width="6" height="2.6" rx="1" fill="#E06B5E" />
-              <rect x="4" y="7.6" width="6" height="2.6" rx="1" fill="#64B76B" />
+              <path d="M12 2 A10 10 0 1 1 2 12" fill="none" stroke={activePalette.themeColors.tealBanner} strokeWidth="3.2" strokeLinecap="round" />
+              <path d="M12 5.5 A6.5 6.5 0 1 1 5.5 12" fill="none" stroke={activePalette.themeColors.goldBanner} strokeWidth="3" strokeLinecap="round" />
+              <rect x="4" y="4" width="6" height="2.6" rx="1" fill={activePalette.numberBoxColors[0]} />
+              <rect x="4" y="7.6" width="6" height="2.6" rx="1" fill={activePalette.numberBoxColors[4]} />
             </svg>
             <span className="font-serif italic font-bold tb-brand-title">
               Habit Tracker
@@ -261,8 +402,103 @@ export default function Toolbar({
 
           {/* Right Actions */}
           <div className="tb-actions">
+            {/* Vibes: Mood & Stickers Popover */}
+            <div ref={vibesWrapRef} className="relative tb-vibes-wrap">
+              <button
+                onClick={() => setIsVibesOpen((o) => !o)}
+                className={`tb-btn ${isVibesOpen ? 'is-active-pill' : ''}`}
+                title="Daily Mood Tracker & Journal Stickers"
+              >
+                <SmilePlus className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+                <span className="tb-vibes-label">Stickers & Mood</span>
+              </button>
+
+              {isVibesOpen && (
+                <div className="vibes-popover" onClick={(e) => e.stopPropagation()}>
+                  <div className="vibes-pop-head">
+                    <span className="font-serif italic vibes-pop-title">Journal Vibes</span>
+                    <button
+                      onClick={() => setIsVibesOpen(false)}
+                      className="stats-close-btn"
+                      aria-label="Close Vibes"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Daily Mood Quick Logger */}
+                  <div className="vibes-section">
+                    <div className="vibes-section-head">
+                      <span className="vibes-label">Daily Mood</span>
+                      <select
+                        value={vibeDay}
+                        onChange={(e) => setVibeDay(Number(e.target.value))}
+                        className="vibes-day-select"
+                        aria-label="Select day for mood"
+                      >
+                        {Array.from({ length: totalDays }, (_, i) => (
+                          <option key={`vday-${i + 1}`} value={i + 1}>
+                            Day {i + 1}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="vibes-mood-grid">
+                      {MOOD_OPTIONS.map((m) => {
+                        const isPicked = state.moods?.[vibeDay] === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            onClick={() => handleSetDayMood(vibeDay, m.id)}
+                            className={`vibes-mood-btn ${isPicked ? 'is-picked' : ''}`}
+                            style={isPicked ? { borderColor: m.color, backgroundColor: `${m.color}20` } : undefined}
+                            title={m.label}
+                          >
+                            <span className="text-base leading-none">{m.emoji}</span>
+                            <span className="vibes-mood-name">{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Aesthetic Stickers Tray */}
+                  <div className="vibes-section">
+                    <div className="vibes-section-head">
+                      <span className="vibes-label">Drop Stickers on Sheet</span>
+                      {(state.stickers?.length || 0) > 0 && (
+                        <button
+                          onClick={handleClearStickers}
+                          className="vibes-clear-btn"
+                          title="Remove all stickers"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Clear ({state.stickers.length})</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="vibes-sticker-grid">
+                      {STICKER_PACK.map((emoji) => (
+                        <button
+                          key={emoji}
+                          onClick={() => handleAddSticker(emoji)}
+                          className="vibes-sticker-btn"
+                          title={`Add ${emoji} sticker to sheet`}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="vibes-hint">
+                      Tip: Drag any sticker on the A4 sheet to move it, or double-click to remove!
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
-              <BarChart2 className="w-3.5 h-3.5 shrink-0" style={{ color: '#1D9589' }} />
+              <BarChart2 className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
               <span className="tb-stats-label-full">Stats & Streaks</span>
               <span className="tb-stats-label-short">Stats</span>
             </button>
@@ -414,6 +650,40 @@ export default function Toolbar({
                     />
                   ))}
                 </div>
+              </div>
+
+              {/* Desk Theme */}
+              <div className="mob-sheet-row">
+                <span className="mob-sheet-label">Desk Theme</span>
+                <div className="flex items-center gap-1.5">
+                  {Object.values(DESK_THEMES).map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => setDeskTheme(t.id)}
+                      className={`mob-theme-chip ${deskTheme === t.id ? 'is-selected' : ''}`}
+                    >
+                      <span>{t.emoji}</span>
+                      <span>{t.label.split(' ')[0]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Color Palette */}
+              <div className="mob-sheet-row">
+                <span className="mob-sheet-label">Color Palette</span>
+                <select
+                  value={colorPalette}
+                  onChange={(e) => setColorPalette(e.target.value)}
+                  className="mob-sheet-select"
+                  aria-label="Color Palette"
+                >
+                  {Object.values(COLOR_PALETTES).map((pal) => (
+                    <option key={pal.id} value={pal.id}>
+                      {pal.emoji} {pal.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Typography & Sound */}

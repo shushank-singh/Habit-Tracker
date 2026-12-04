@@ -11,8 +11,8 @@ import {
   Zap,
   RefreshCw,
 } from 'lucide-react';
-import { NUMBER_BOX_COLORS, TRACK_COLORS } from './HabitTrackerSheet';
 import { STATUS_COLORS, getCheckStatus } from '../utils/habitStatus';
+import { MOOD_OPTIONS, getPalette } from '../utils/themes';
 
 const STUDY_QUOTES = [
   {
@@ -62,12 +62,21 @@ function getMotivationalNudge(rate, topStreak, perfectDays, totalMissed) {
   return 'Every green tick builds momentum. Focus on completing just today’s core study habits!';
 }
 
-export default function StatsDrawer({ isOpen, onClose, state }) {
+export default function StatsDrawer({
+  isOpen,
+  onClose,
+  state,
+  deskTheme = 'light',
+  colorPalette = 'classic',
+}) {
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [hoveredDay, setHoveredDay] = useState(null);
 
   if (!isOpen) return null;
 
+  const activePalette = getPalette(colorPalette);
+  const numberBoxColors = activePalette.numberBoxColors;
+  const trackColors = activePalette.trackColors;
   const totalDays = state.monthType || 31;
 
   // Per-habit breakdown
@@ -116,8 +125,8 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
         idx,
         num: habit.num || `${idx + 1}`,
         name: habit.name,
-        badgeColor: NUMBER_BOX_COLORS[idx],
-        trackColor: TRACK_COLORS[idx],
+        badgeColor: numberBoxColors[idx],
+        trackColor: trackColors[idx],
         completedDays,
         missedDays,
         totalDays,
@@ -207,6 +216,14 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
   const rank = getStudyRank(overallRate, totalCompleted);
   const quoteObj = STUDY_QUOTES[quoteIdx % STUDY_QUOTES.length];
   const nudge = getMotivationalNudge(overallRate, topStreak, perfectDays, totalMissed);
+
+  const moodCounts = MOOD_OPTIONS.map((m) => ({
+    ...m,
+    count: Object.entries(state.moods || {}).filter(
+      ([dayKey, val]) => Number(dayKey) <= totalDays && val === m.id
+    ).length,
+  }));
+  const totalLoggedMoods = moodCounts.reduce((sum, m) => sum + m.count, 0);
 
   const activeHoverDay = hoveredDay ? dailySeries[hoveredDay - 1] : null;
 
@@ -608,6 +625,38 @@ export default function StatsDrawer({ isOpen, onClose, state }) {
                 </div>
               </>
             )}
+          </div>
+
+          {/* Mood Vibe Check Summary */}
+          <div className="stats-chart-card">
+            <div className="flex items-center justify-between mb-2">
+              <h3 className="stats-section-title" style={{ marginBottom: 0 }}>
+                <Sparkles className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                <span>Monthly Mood Check</span>
+              </h3>
+              <span className="stats-chain-hint">
+                Logged: <strong>{totalLoggedMoods}/{totalDays}d</strong>
+              </span>
+            </div>
+            <div className="stats-mood-grid">
+              {moodCounts.map((m) => (
+                <div
+                  key={`stat-mood-${m.id}`}
+                  className={`stats-mood-pill ${m.count > 0 ? 'has-count' : ''}`}
+                  style={
+                    m.count > 0
+                      ? { borderColor: m.color, backgroundColor: `${m.color}16` }
+                      : undefined
+                  }
+                >
+                  <span className="text-base leading-none">{m.emoji}</span>
+                  <div className="min-w-0">
+                    <div className="stats-mood-lbl">{m.label}</div>
+                    <div className="stats-mood-cnt">{m.count}d</div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Monthly Goals Summary */}

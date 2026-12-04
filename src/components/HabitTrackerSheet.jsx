@@ -6,41 +6,27 @@ import {
   getNextCheckStatus,
   getNextMonthlyStatus,
 } from '../utils/habitStatus';
+import {
+  COLOR_PALETTES,
+  MOOD_OPTIONS,
+  STICKER_PACK,
+  getDeskTheme,
+  getPalette,
+  getDisplayInkColor,
+} from '../utils/themes';
 import confetti from 'canvas-confetti';
 
 // Saturated number square colors (1–10) matching Habit_Tracker_A3.pdf
-export const NUMBER_BOX_COLORS = [
-  '#E06B5E', // 1: Coral Red
-  '#EA963E', // 2: Orange
-  '#F0C944', // 3: Yellow
-  '#97C248', // 4: Lime Green
-  '#64B76B', // 5: Emerald / Mint Green
-  '#44B1A7', // 6: Teal / Cyan
-  '#55A2D7', // 7: Sky Blue
-  '#6F86D2', // 8: Periwinkle / Blue
-  '#9B76C7', // 9: Lavender / Purple
-  '#D472A8', // 10: Pink / Magenta
-];
+export const NUMBER_BOX_COLORS = COLOR_PALETTES.classic.numberBoxColors;
 
 // Pastel bar & wheel track colors (1–10) matching Habit_Tracker_A3.pdf
-export const TRACK_COLORS = [
-  '#F3B6B0', // 1: Soft Coral / Salmon
-  '#F9D1A4', // 2: Soft Apricot / Peach
-  '#FCE9A7', // 3: Soft Butter Yellow
-  '#D4E8AC', // 4: Soft Lime Pistachio
-  '#BCE3BE', // 5: Soft Mint Green
-  '#B0E0DA', // 6: Soft Aqua Teal
-  '#B6DAF1', // 7: Soft Sky Blue
-  '#C2CDF0', // 8: Soft Periwinkle
-  '#D8C5ED', // 9: Soft Lavender
-  '#F0C1DC', // 10: Soft Rose Pink
-];
+export const TRACK_COLORS = COLOR_PALETTES.classic.trackColors;
 
 // Theme banner & outer wheel colors from Habit_Tracker_A3.pdf
 export const THEME_COLORS = {
-  goldBanner: '#D4C467',
-  tealBanner: '#1D9589',
-  wheelRing: '#C6C461',
+  goldBanner: COLOR_PALETTES.classic.themeColors.goldBanner,
+  tealBanner: COLOR_PALETTES.classic.themeColors.tealBanner,
+  wheelRing: COLOR_PALETTES.classic.themeColors.wheelRing,
   inkDefault: '#242424',
   gridStroke: '#222222',
 };
@@ -97,6 +83,20 @@ export const SAMPLE_INITIAL_STATE = {
     '',
     '',
   ],
+  moods: {
+    1: 'radiant',
+    2: 'focused',
+    3: 'happy',
+    4: 'focused',
+    5: 'calm',
+    6: 'happy',
+    7: 'radiant',
+    8: 'focused',
+  },
+  stickers: [
+    { id: 'sample-stk-1', emoji: '☕', x: 762, y: 144, scale: 1, rotation: 8 },
+    { id: 'sample-stk-2', emoji: '✨', x: 1185, y: 842, scale: 1, rotation: -10 },
+  ],
 };
 
 export const BLANK_INITIAL_STATE = {
@@ -119,6 +119,8 @@ export const BLANK_INITIAL_STATE = {
   })),
   checks: {},
   notes: ['', '', '', '', '', ''],
+  moods: {},
+  stickers: [],
 };
 
 // A3 Landscape SVG coordinate space (420mm x 297mm @ 3px/mm = 1260 x 891)
@@ -177,14 +179,79 @@ export default function HabitTrackerSheet({
   inkColor = '#1d3557',
   fontStyle = 'handwriting',
   soundEnabled = true,
+  deskTheme = 'light',
+  colorPalette = 'classic',
   svgRef,
   onCellHover,
+  onNotify,
 }) {
   const [activeEdit, setActiveEdit] = useState(null); // { kind, index }
+  const [moodDay, setMoodDay] = useState(1);
+  const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
+  const [draggingStickerId, setDraggingStickerId] = useState(null);
   const inputRef = useRef(null);
+  const moodPickerRef = useRef(null);
+  const dragRef = useRef(null);
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
+  const activeDesk = getDeskTheme(deskTheme);
+  const activePalette = getPalette(colorPalette);
+  const numberBoxColors = activePalette.numberBoxColors;
+  const trackColors = activePalette.trackColors;
+  const paletteTheme = activePalette.themeColors;
+  const paperInkColor = getDisplayInkColor(inkColor, deskTheme, 'paper');
+  const barInkColor = getDisplayInkColor(inkColor, deskTheme, 'pastel');
 
   const TOTAL_DAYS = state.monthType || 31;
   const DEG_PER_DAY = 270 / TOTAL_DAYS;
+
+  useEffect(() => {
+    if (moodDay > TOTAL_DAYS) setMoodDay(TOTAL_DAYS);
+  }, [TOTAL_DAYS, moodDay]);
+
+  useEffect(() => {
+    if (!isMoodPickerOpen) return;
+    const handleOutside = (e) => {
+      if (moodPickerRef.current && !moodPickerRef.current.contains(e.target)) {
+        setIsMoodPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isMoodPickerOpen]);
+
+  useEffect(() => {
+    if (!draggingStickerId) return;
+    const handlePointerMove = (e) => {
+      const drag = dragRef.current;
+      const svgEl = svgRef?.current;
+      if (!drag || !svgEl) return;
+      const rect = svgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dxSvg = ((e.clientX - drag.startClientX) / rect.width) * SHEET_W;
+      const dySvg = ((e.clientY - drag.startClientY) / rect.height) * SHEET_H;
+      const nextX = Math.max(28, Math.min(SHEET_W - 28, drag.origX + dxSvg));
+      const nextY = Math.max(28, Math.min(SHEET_H - 28, drag.origY + dySvg));
+      const curr = latestStateRef.current;
+      setState({
+        ...curr,
+        stickers: (curr.stickers || []).map((s) =>
+          s.id === drag.id ? { ...s, x: Math.round(nextX), y: Math.round(nextY) } : s
+        ),
+      });
+    };
+    const handlePointerUp = () => {
+      dragRef.current = null;
+      setDraggingStickerId(null);
+    };
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [draggingStickerId, setState, svgRef]);
 
   useEffect(() => {
     if (activeEdit && inputRef.current) {
@@ -240,7 +307,7 @@ export default function HabitTrackerSheet({
           particleCount: 45,
           spread: 60,
           origin: { y: 0.6 },
-          colors: ['#E06B5E', '#F0C944', '#64B76B', '#55A2D7', '#D472A8'],
+          colors: numberBoxColors.slice(0, 5),
         });
       }
     }
@@ -263,6 +330,68 @@ export default function HabitTrackerSheet({
     updated[habitIdx] = { ...current, status: nextStatus };
     setState({ ...state, monthlyHabits: updated });
     playPenTickSound(soundEnabled);
+  };
+
+  const handleSetMood = (day, moodId) => {
+    const nextMoods = { ...(state.moods || {}) };
+    if (nextMoods[day] === moodId) {
+      delete nextMoods[day];
+    } else {
+      nextMoods[day] = moodId;
+    }
+    setState({ ...state, moods: nextMoods });
+    playPenTickSound(soundEnabled);
+  };
+
+  const handleQuickAddSticker = (emoji) => {
+    const existing = state.stickers || [];
+    const angle = ((existing.length * 47) % 360) * (Math.PI / 180);
+    const x = Math.round(CX + Math.cos(angle) * 145 + 520);
+    const y = Math.round(CY + Math.sin(angle) * 145 + 160);
+    const clampedX = Math.max(60, Math.min(SHEET_W - 50, x));
+    const clampedY = Math.max(60, Math.min(SHEET_H - 50, y));
+    const newSticker = {
+      id: `stk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      emoji,
+      x: clampedX,
+      y: clampedY,
+      scale: 1,
+      rotation: ((existing.length % 5) - 2) * 6,
+    };
+    setState({ ...state, stickers: [...existing, newSticker] });
+    playPenTickSound(soundEnabled);
+  };
+
+  const handleRemoveSticker = (id) => {
+    const prevStickers = state.stickers || [];
+    const removed = prevStickers.find((s) => s.id === id);
+    setState({
+      ...state,
+      stickers: prevStickers.filter((s) => s.id !== id),
+    });
+    if (removed) {
+      onNotify?.({
+        text: `Removed ${removed.emoji} sticker`,
+        undo: () =>
+          setState((curr) => ({
+            ...curr,
+            stickers: [...(curr.stickers || []), removed],
+          })),
+      });
+    }
+  };
+
+  const handleStickerPointerDown = (e, sticker) => {
+    e.stopPropagation();
+    e.preventDefault();
+    dragRef.current = {
+      id: sticker.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origX: sticker.x,
+      origY: sticker.y,
+    };
+    setDraggingStickerId(sticker.id);
   };
 
   // Helper for computing active overlay input geometry & value
@@ -450,9 +579,9 @@ export default function HabitTrackerSheet({
         </defs>
 
         {/* ============================================================== */}
-        {/* 1. CLEAN WHITE A3 PAPER BACKGROUND                             */}
+        {/* 1. A3 PAPER BACKGROUND (Theme-aware)                           */}
         {/* ============================================================== */}
-        <rect x="0" y="0" width={SHEET_W} height={SHEET_H} fill="#ffffff" />
+        <rect x="0" y="0" width={SHEET_W} height={SHEET_H} fill={activeDesk.paperBg} />
 
         {/* ============================================================== */}
         {/* 2. TOP HEADER BANNERS ("Habit Tracker" & "Month")              */}
@@ -461,7 +590,7 @@ export default function HabitTrackerSheet({
           {/* Left Gold Banner */}
           <polygon
             points="40,24 736,24 818,106 40,106"
-            fill={THEME_COLORS.goldBanner}
+            fill={paletteTheme.goldBanner}
           />
           {/* Thin Teal Underline Bar */}
           <rect
@@ -469,7 +598,7 @@ export default function HabitTrackerSheet({
             y="112"
             width="732"
             height="8"
-            fill={THEME_COLORS.tealBanner}
+            fill={paletteTheme.tealBanner}
           />
           {/* Title: "Habit Tracker" */}
           <text
@@ -478,7 +607,7 @@ export default function HabitTrackerSheet({
             fontSize="74"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={paletteTheme.bannerInk}
           >
             Habit Tracker
           </text>
@@ -486,7 +615,7 @@ export default function HabitTrackerSheet({
           {/* Right Teal Banner (bleeds to right edge) */}
           <polygon
             points={`744,24 ${SHEET_W},24 ${SHEET_W},106 826,106`}
-            fill={THEME_COLORS.tealBanner}
+            fill={paletteTheme.tealBanner}
           />
           {/* Thin Gold Underline Bar */}
           <rect
@@ -494,7 +623,7 @@ export default function HabitTrackerSheet({
             y="112"
             width={SHEET_W - 846}
             height="8"
-            fill={THEME_COLORS.goldBanner}
+            fill={paletteTheme.goldBanner}
           />
           {/* Heading: "Month" */}
           <text
@@ -503,7 +632,7 @@ export default function HabitTrackerSheet({
             fontSize="44"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={paletteTheme.bannerInk}
           >
             Month
           </text>
@@ -513,7 +642,7 @@ export default function HabitTrackerSheet({
             y1="91"
             x2={SHEET_W}
             y2="91"
-            stroke={THEME_COLORS.inkDefault}
+            stroke={paletteTheme.bannerInk}
             strokeWidth="1.2"
           />
 
@@ -525,7 +654,7 @@ export default function HabitTrackerSheet({
               fontSize={fontStyle === 'handwriting' ? '32' : '22'}
               fontWeight={fontStyle === 'handwriting' ? '700' : '600'}
               fontFamily={penFontFamily}
-              fill={inkColor}
+              fill={paletteTheme.bannerInk}
               clipPath="url(#clip-month-line)"
               className="pointer-events-none select-none"
             >
@@ -548,7 +677,7 @@ export default function HabitTrackerSheet({
         {/* 3. LEFT SIDE: 10 RAINBOW HORIZONTAL BARS + "Daily" HEADING     */}
         {/* ============================================================== */}
         <g id="daily-habit-bars">
-          {TRACK_COLORS.map((pastelColor, i) => {
+          {trackColors.map((pastelColor, i) => {
             const yStart = CY - R_OUT + i * TRACK_H;
             const habit = state.dailyHabits[i] || { id: i + 1, num: `${i + 1}`, name: '' };
             const isEditing = activeEdit?.kind === 'daily' && activeEdit.index === i;
@@ -561,14 +690,14 @@ export default function HabitTrackerSheet({
                   y={yStart}
                   width={NUM_BOX_W}
                   height={TRACK_H}
-                  fill={NUMBER_BOX_COLORS[i]}
+                  fill={numberBoxColors[i]}
                 />
                 <text
                   x={BAR_X + 6}
                   y={yStart + 15.5}
                   fontSize="12.5"
                   fontFamily="'Inter', sans-serif"
-                  fontWeight="500"
+                  fontWeight="600"
                   fill="#222222"
                   className="pointer-events-none select-none"
                 >
@@ -592,7 +721,7 @@ export default function HabitTrackerSheet({
                     fontSize={fontStyle === 'handwriting' ? '20' : '13'}
                     fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
                     fontFamily={penFontFamily}
-                    fill={inkColor}
+                    fill={barInkColor}
                     clipPath={`url(#clip-daily-${i})`}
                     className="pointer-events-none select-none"
                   >
@@ -625,7 +754,7 @@ export default function HabitTrackerSheet({
                 y1={yLine}
                 x2={CX}
                 y2={yLine}
-                stroke={THEME_COLORS.gridStroke}
+                stroke={activeDesk.gridStroke}
                 strokeWidth="0.75"
                 className="pointer-events-none"
               />
@@ -639,7 +768,7 @@ export default function HabitTrackerSheet({
             fontSize="44"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={activeDesk.inkDefault}
           >
             Daily
           </text>
@@ -667,8 +796,8 @@ export default function HabitTrackerSheet({
               <g key={`day-header-${dayNum}`}>
                 <path
                   d={pathD}
-                  fill={THEME_COLORS.wheelRing}
-                  stroke={THEME_COLORS.gridStroke}
+                  fill={paletteTheme.wheelRing}
+                  stroke={activeDesk.gridStroke}
                   strokeWidth="0.75"
                 />
                 <text
@@ -678,8 +807,8 @@ export default function HabitTrackerSheet({
                   dominantBaseline="central"
                   fontSize="11.5"
                   fontFamily="'Inter', sans-serif"
-                  fontWeight="500"
-                  fill="#222222"
+                  fontWeight="600"
+                  fill={paletteTheme.bannerInk}
                   transform={`rotate(${textRotation}, ${pos.x}, ${pos.y})`}
                   className="pointer-events-none select-none"
                 >
@@ -700,7 +829,7 @@ export default function HabitTrackerSheet({
 
             return (
               <g key={`day-col-${dayNum}`}>
-                {TRACK_COLORS.map((color, hIdx) => {
+                {trackColors.map((color, hIdx) => {
                   // Track 0 (Row 1) is outermost; Track 9 (Row 10) is innermost
                   const innerR = R_IN + (NUM_TRACKS - 1 - hIdx) * TRACK_H;
                   const outerR = innerR + TRACK_H;
@@ -727,7 +856,7 @@ export default function HabitTrackerSheet({
                           habitNum: hIdx + 1,
                           habitName: habitTitle,
                           status: cellStatus,
-                          color: NUMBER_BOX_COLORS[hIdx],
+                          color: numberBoxColors[hIdx],
                         })
                       }
                       onMouseLeave={() => onCellHover?.(null)}
@@ -736,7 +865,7 @@ export default function HabitTrackerSheet({
                       <path
                         d={pathD}
                         fill={color}
-                        stroke={THEME_COLORS.gridStroke}
+                        stroke={activeDesk.gridStroke}
                         strokeWidth="0.75"
                         className="wheel-cell-sector"
                       />
@@ -791,7 +920,7 @@ export default function HabitTrackerSheet({
             y1={innerEndPt.y}
             x2={outerEndPt.x}
             y2={outerEndPt.y}
-            stroke={THEME_COLORS.gridStroke}
+            stroke={activeDesk.gridStroke}
             strokeWidth="0.85"
             className="pointer-events-none"
           />
@@ -802,7 +931,7 @@ export default function HabitTrackerSheet({
             y1={CY - R_HEADER}
             x2={CX}
             y2={CY - R_IN}
-            stroke={THEME_COLORS.gridStroke}
+            stroke={activeDesk.gridStroke}
             strokeWidth="0.85"
             className="pointer-events-none"
           />
@@ -811,10 +940,128 @@ export default function HabitTrackerSheet({
           <path
             d={`M ${CX} ${CY - R_IN} A ${R_IN} ${R_IN} 0 1 1 ${innerEndPt.x} ${innerEndPt.y}`}
             fill="none"
-            stroke={THEME_COLORS.gridStroke}
+            stroke={activeDesk.gridStroke}
             strokeWidth="0.85"
             className="pointer-events-none"
           />
+
+          {/* Daily Mood Dots Ring (aligned with Day 1..TOTAL_DAYS inside R_IN) */}
+          <g id="daily-mood-ring">
+            {Array.from({ length: TOTAL_DAYS }, (_, dIdx) => {
+              const dayNum = dIdx + 1;
+              const midAngle = -90 + (dIdx + 0.5) * DEG_PER_DAY;
+              const dotPos = polarToCartesian(CX, CY, R_IN - 12, midAngle);
+              const moodId = state.moods?.[dayNum];
+              const moodObj = MOOD_OPTIONS.find((m) => m.id === moodId);
+              const isSelectedDay = moodDay === dayNum && isMoodPickerOpen;
+
+              return (
+                <g
+                  key={`mood-dot-${dayNum}`}
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setMoodDay(dayNum);
+                    setIsMoodPickerOpen(true);
+                  }}
+                >
+                  <title>
+                    {moodObj
+                      ? `Day ${dayNum} Mood: ${moodObj.emoji} ${moodObj.label} (click to edit)`
+                      : `Log Mood for Day ${dayNum}`}
+                  </title>
+                  <circle
+                    cx={dotPos.x}
+                    cy={dotPos.y}
+                    r={isSelectedDay ? 5.6 : moodObj ? 4.6 : 3.2}
+                    fill={moodObj ? moodObj.color : activeDesk.medallionRing}
+                    fillOpacity={moodObj ? 1 : 0.6}
+                    stroke={isSelectedDay ? activeDesk.inkDefault : activeDesk.paperBg}
+                    strokeWidth={isSelectedDay ? 1.5 : 0.9}
+                  />
+                </g>
+              );
+            })}
+          </g>
+
+          {/* Center Mood & Journal Vibe Medallion */}
+          {(() => {
+            const activeMoodId = state.moods?.[moodDay];
+            const activeMood = MOOD_OPTIONS.find((m) => m.id === activeMoodId);
+            const loggedMoodCount = Object.keys(state.moods || {}).length;
+            return (
+              <g
+                id="center-mood-medallion"
+                className="cursor-pointer"
+                onClick={() => setIsMoodPickerOpen((o) => !o)}
+              >
+                <title>Click to log Daily Mood or drop Journal Stickers</title>
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  r={72}
+                  fill={activeDesk.medallionBg}
+                  stroke={activeMood ? activeMood.color : activeDesk.medallionRing}
+                  strokeWidth={activeMood ? '1.8' : '1.2'}
+                />
+                <circle
+                  cx={CX}
+                  cy={CY}
+                  r={66}
+                  fill="none"
+                  stroke={activeDesk.medallionRing}
+                  strokeWidth="0.8"
+                  strokeDasharray="3 3"
+                />
+                <text
+                  x={CX}
+                  y={CY - 33}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  letterSpacing="0.08em"
+                  fill={activeDesk.mutedText}
+                  className="pointer-events-none select-none"
+                >
+                  {`DAY ${moodDay} MOOD`}
+                </text>
+                <text
+                  x={CX}
+                  y={CY + 4}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize="34"
+                  opacity={activeMood ? 1 : 0.42}
+                  className="pointer-events-none select-none"
+                >
+                  {activeMood ? activeMood.emoji : '😊'}
+                </text>
+                <text
+                  x={CX}
+                  y={CY + 34}
+                  textAnchor="middle"
+                  fontSize="11.5"
+                  fontWeight="600"
+                  fontFamily="'Cormorant Garamond', Georgia, serif"
+                  fontStyle="italic"
+                  fill={activeDesk.inkDefault}
+                  className="pointer-events-none select-none"
+                >
+                  {activeMood ? activeMood.label : 'Tap to log mood'}
+                </text>
+                <text
+                  x={CX}
+                  y={CY + 49}
+                  textAnchor="middle"
+                  fontSize="8.5"
+                  fontWeight="500"
+                  fill={activeDesk.mutedText}
+                  className="pointer-events-none select-none"
+                >
+                  {`${loggedMoodCount}/${TOTAL_DAYS} days`}
+                </text>
+              </g>
+            );
+          })()}
         </g>
 
         {/* ============================================================== */}
@@ -827,7 +1074,7 @@ export default function HabitTrackerSheet({
             fontSize="44"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={activeDesk.inkDefault}
           >
             Weekly
           </text>
@@ -843,8 +1090,8 @@ export default function HabitTrackerSheet({
                   y={headerY}
                   width={COL_W}
                   height={ROW_H}
-                  fill="#ffffff"
-                  stroke={THEME_COLORS.gridStroke}
+                  fill={activeDesk.weeklyHeaderBg}
+                  stroke={activeDesk.gridStroke}
                   strokeWidth="0.75"
                 />
                 <text
@@ -856,7 +1103,7 @@ export default function HabitTrackerSheet({
                   fontStyle="italic"
                   fontFamily="'Cormorant Garamond', 'Playfair Display', Georgia, serif"
                   fontWeight="600"
-                  fill={THEME_COLORS.inkDefault}
+                  fill={activeDesk.inkDefault}
                 >
                   {num}
                 </text>
@@ -870,7 +1117,7 @@ export default function HabitTrackerSheet({
             y1={WEEKLY_TOP_Y}
             x2={RIGHT_EDGE}
             y2={WEEKLY_TOP_Y}
-            stroke={THEME_COLORS.gridStroke}
+            stroke={activeDesk.gridStroke}
             strokeWidth="0.75"
           />
 
@@ -894,7 +1141,7 @@ export default function HabitTrackerSheet({
                   y1={yBottom}
                   x2={RIGHT_EDGE}
                   y2={yBottom}
-                  stroke={THEME_COLORS.gridStroke}
+                  stroke={activeDesk.gridStroke}
                   strokeWidth="0.75"
                 />
 
@@ -906,7 +1153,7 @@ export default function HabitTrackerSheet({
                     fontSize={fontStyle === 'handwriting' ? '20' : '13'}
                     fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
                     fontFamily={penFontFamily}
-                    fill={inkColor}
+                    fill={paperInkColor}
                     clipPath={`url(#clip-weekly-${rIdx})`}
                     className="pointer-events-none select-none"
                   >
@@ -949,7 +1196,7 @@ export default function HabitTrackerSheet({
                         width={COL_W}
                         height={ROW_H}
                         fill="transparent"
-                        stroke={THEME_COLORS.gridStroke}
+                        stroke={activeDesk.gridStroke}
                         strokeWidth="0.75"
                         className="editable-zone-hover"
                       />
@@ -959,7 +1206,7 @@ export default function HabitTrackerSheet({
                           d={`M ${cellX + 12.5} ${yTop + 12.5} L ${cellX + 17.5} ${yTop + 17.8} L ${cellX + 27} ${yTop + 6.5}`}
                           pathLength="1"
                           fill="none"
-                          stroke={STATUS_COLORS.done}
+                          stroke={activeDesk.paperStatusDone}
                           strokeWidth="2.8"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -972,7 +1219,7 @@ export default function HabitTrackerSheet({
                           d={`M ${cellX + 14.5} ${yTop + 7.5} L ${cellX + 25.1} ${yTop + 16.7} M ${cellX + 25.1} ${yTop + 7.5} L ${cellX + 14.5} ${yTop + 16.7}`}
                           pathLength="1"
                           fill="none"
-                          stroke={STATUS_COLORS.missed}
+                          stroke={activeDesk.paperStatusMissed}
                           strokeWidth="2.6"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -997,7 +1244,7 @@ export default function HabitTrackerSheet({
             fontSize="44"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={activeDesk.inkDefault}
           >
             Monthly
           </text>
@@ -1008,7 +1255,7 @@ export default function HabitTrackerSheet({
             y1={MONTHLY_TOP_Y}
             x2={RIGHT_EDGE}
             y2={MONTHLY_TOP_Y}
-            stroke={THEME_COLORS.gridStroke}
+            stroke={activeDesk.gridStroke}
             strokeWidth="0.75"
           />
 
@@ -1026,7 +1273,7 @@ export default function HabitTrackerSheet({
                   y1={yBottom}
                   x2={RIGHT_EDGE}
                   y2={yBottom}
-                  stroke={THEME_COLORS.gridStroke}
+                  stroke={activeDesk.gridStroke}
                   strokeWidth="0.75"
                 />
 
@@ -1038,7 +1285,7 @@ export default function HabitTrackerSheet({
                     fontSize={fontStyle === 'handwriting' ? '20' : '13'}
                     fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
                     fontFamily={penFontFamily}
-                    fill={inkColor}
+                    fill={paperInkColor}
                     clipPath={`url(#clip-monthly-${rIdx})`}
                     className="pointer-events-none select-none"
                   >
@@ -1079,7 +1326,7 @@ export default function HabitTrackerSheet({
                         width={COL_W}
                         height={ROW_H}
                         fill="transparent"
-                        stroke={THEME_COLORS.gridStroke}
+                        stroke={activeDesk.gridStroke}
                         strokeWidth="0.75"
                         className="editable-zone-hover"
                       />
@@ -1089,7 +1336,7 @@ export default function HabitTrackerSheet({
                           d={`M ${MONTHLY_COL_X + 12.5} ${yTop + 12.5} L ${MONTHLY_COL_X + 17.5} ${yTop + 17.8} L ${MONTHLY_COL_X + 27} ${yTop + 6.5}`}
                           pathLength="1"
                           fill="none"
-                          stroke={STATUS_COLORS.done}
+                          stroke={activeDesk.paperStatusDone}
                           strokeWidth="2.8"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -1102,7 +1349,7 @@ export default function HabitTrackerSheet({
                           d={`M ${MONTHLY_COL_X + 14.5} ${yTop + 7.5} L ${MONTHLY_COL_X + 25.1} ${yTop + 16.7} M ${MONTHLY_COL_X + 25.1} ${yTop + 7.5} L ${MONTHLY_COL_X + 14.5} ${yTop + 16.7}`}
                           pathLength="1"
                           fill="none"
-                          stroke={STATUS_COLORS.missed}
+                          stroke={activeDesk.paperStatusMissed}
                           strokeWidth="2.6"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -1127,7 +1374,7 @@ export default function HabitTrackerSheet({
             fontSize="44"
             fontStyle="italic"
             fontFamily={DISPLAY_SERIF_FONT}
-            fill={THEME_COLORS.inkDefault}
+            fill={activeDesk.inkDefault}
           >
             Notes
           </text>
@@ -1145,7 +1392,7 @@ export default function HabitTrackerSheet({
                   y1={lineY}
                   x2={RIGHT_EDGE}
                   y2={lineY}
-                  stroke={THEME_COLORS.gridStroke}
+                  stroke={activeDesk.gridStroke}
                   strokeWidth="0.75"
                 />
 
@@ -1156,7 +1403,7 @@ export default function HabitTrackerSheet({
                     fontSize={fontStyle === 'handwriting' ? '20' : '13'}
                     fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
                     fontFamily={penFontFamily}
-                    fill={inkColor}
+                    fill={paperInkColor}
                     clipPath={`url(#clip-note-${idx})`}
                     className="pointer-events-none select-none"
                   >
@@ -1178,7 +1425,115 @@ export default function HabitTrackerSheet({
             );
           })}
         </g>
+
+        {/* ============================================================== */}
+        {/* 8. CUSTOM DRAGGABLE JOURNAL STICKERS LAYER                     */}
+        {/* ============================================================== */}
+        <g id="journal-stickers">
+          {(state.stickers || []).map((stk) => {
+            const isDragging = draggingStickerId === stk.id;
+            return (
+              <g
+                key={stk.id}
+                transform={`translate(${stk.x}, ${stk.y}) rotate(${stk.rotation || 0}) scale(${stk.scale || 1})`}
+                className="sheet-sticker-item"
+                style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                onPointerDown={(e) => handleStickerPointerDown(e, stk)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  handleRemoveSticker(stk.id);
+                }}
+              >
+                <title>Drag to reposition · Double-click to remove</title>
+                <circle
+                  cx="0"
+                  cy="0"
+                  r="22"
+                  fill="transparent"
+                  className="sheet-sticker-ring"
+                />
+                <text
+                  x="0"
+                  y="2"
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize="34"
+                  className="select-none"
+                >
+                  {stk.emoji}
+                </text>
+              </g>
+            );
+          })}
+        </g>
       </svg>
+
+      {/* ================================================================ */}
+      {/* IN-PLACE MOOD & STICKER POPOVER (Center Wheel Medallion)         */}
+      {/* ================================================================ */}
+      {isMoodPickerOpen && (
+        <div
+          ref={moodPickerRef}
+          className="no-print sheet-mood-popover"
+          style={{
+            left: `${(CX / SHEET_W) * 100}%`,
+            top: `${(CY / SHEET_H) * 100}%`,
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="sheet-mood-head">
+            <button
+              onClick={() => setMoodDay((d) => Math.max(1, d - 1))}
+              disabled={moodDay <= 1}
+              className="sheet-mood-step"
+              aria-label="Previous day"
+            >
+              ‹
+            </button>
+            <span className="sheet-mood-day">Day {moodDay} Mood</span>
+            <button
+              onClick={() => setMoodDay((d) => Math.min(TOTAL_DAYS, d + 1))}
+              disabled={moodDay >= TOTAL_DAYS}
+              className="sheet-mood-step"
+              aria-label="Next day"
+            >
+              ›
+            </button>
+          </div>
+          <div className="sheet-mood-grid">
+            {MOOD_OPTIONS.map((m) => {
+              const active = state.moods?.[moodDay] === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => handleSetMood(moodDay, m.id)}
+                  className={`sheet-mood-choice ${active ? 'is-active' : ''}`}
+                  style={active ? { borderColor: m.color, backgroundColor: `${m.color}22` } : undefined}
+                  title={m.label}
+                >
+                  <span>{m.emoji}</span>
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="sheet-mood-stickers">
+            <span className="sheet-mood-sub">Quick Sticker</span>
+            <div className="sheet-mood-stk-row">
+              {STICKER_PACK.slice(0, 8).map((emoji) => (
+                <button
+                  key={`quick-stk-${emoji}`}
+                  onClick={() => handleQuickAddSticker(emoji)}
+                  className="sheet-mood-stk-btn"
+                  title={`Drop ${emoji} on sheet`}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================================================================ */}
       {/* IN-PLACE HTML INPUT OVERLAY (Only mounted during active edit)    */}
@@ -1206,15 +1561,29 @@ export default function HabitTrackerSheet({
             top: `${(activeInput.y / SHEET_H) * 100}%`,
             width: `${(activeInput.w / SHEET_W) * 100}%`,
             height: `${(activeInput.h / SHEET_H) * 100}%`,
-            color: inkColor,
+            color:
+              activeEdit?.kind === 'month'
+                ? paletteTheme.bannerInk
+                : activeEdit?.kind === 'daily'
+                ? barInkColor
+                : paperInkColor,
             fontFamily: penFontFamily,
             fontSize: `${(activeInput.fontSizePx / SHEET_W) * 100}cqw`,
             fontWeight: activeInput.fontWeight,
             lineHeight: 1.1,
             padding: '0 2px',
-            backgroundColor: 'rgba(255, 255, 255, 0.45)',
+            backgroundColor:
+              deskTheme === 'dark' && activeEdit?.kind !== 'daily' && activeEdit?.kind !== 'month'
+                ? 'rgba(15, 23, 42, 0.55)'
+                : 'rgba(255, 255, 255, 0.45)',
             borderRadius: '2px',
-            boxShadow: `inset 0 -1.5px 0 ${inkColor}`,
+            boxShadow: `inset 0 -1.5px 0 ${
+              activeEdit?.kind === 'month'
+                ? paletteTheme.bannerInk
+                : activeEdit?.kind === 'daily'
+                ? barInkColor
+                : paperInkColor
+            }`,
           }}
         />
       )}

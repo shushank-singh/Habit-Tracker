@@ -60,6 +60,13 @@ export function loadSavedHabitState(fallbackState) {
         : fallbackState.monthlyHabits;
 
     const notes = Array.isArray(parsed.notes) ? parsed.notes : fallbackState.notes;
+    const moods =
+      parsed.moods && typeof parsed.moods === 'object' && !Array.isArray(parsed.moods)
+        ? parsed.moods
+        : fallbackState.moods || {};
+    const stickers = Array.isArray(parsed.stickers)
+      ? parsed.stickers
+      : fallbackState.stickers || [];
 
     return {
       ...fallbackState,
@@ -69,6 +76,8 @@ export function loadSavedHabitState(fallbackState) {
       monthlyHabits,
       checks: parsed.checks && typeof parsed.checks === 'object' ? parsed.checks : {},
       notes,
+      moods,
+      stickers,
     };
   } catch (err) {
     console.warn('Failed to parse saved state, preserving fallback:', err);

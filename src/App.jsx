@@ -12,13 +12,20 @@ export default function App() {
   const [state, setState] = useState(() => loadSavedHabitState(SAMPLE_INITIAL_STATE));
 
   const [prefs, setPrefs] = useState(() => {
+    const defaults = {
+      inkColor: '#1d3557',
+      fontStyle: 'handwriting',
+      soundEnabled: true,
+      deskTheme: 'light',
+      colorPalette: 'classic',
+    };
     try {
       const saved = localStorage.getItem(PREFS_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) return { ...defaults, ...JSON.parse(saved) };
     } catch (e) {
       console.warn('Failed to load prefs:', e);
     }
-    return { inkColor: '#1d3557', fontStyle: 'handwriting', soundEnabled: true };
+    return defaults;
   });
 
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -47,6 +54,10 @@ export default function App() {
     }
   }, [prefs]);
 
+  useEffect(() => {
+    document.body.dataset.deskTheme = prefs.deskTheme || 'light';
+  }, [prefs.deskTheme]);
+
   const showToast = (payload) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(payload);
@@ -58,6 +69,8 @@ export default function App() {
   const setInkColor = (inkColor) => setPrefs((p) => ({ ...p, inkColor }));
   const setFontStyle = (fontStyle) => setPrefs((p) => ({ ...p, fontStyle }));
   const setSoundEnabled = (soundEnabled) => setPrefs((p) => ({ ...p, soundEnabled }));
+  const setDeskTheme = (deskTheme) => setPrefs((p) => ({ ...p, deskTheme }));
+  const setColorPalette = (colorPalette) => setPrefs((p) => ({ ...p, colorPalette }));
 
   const handleZoom = (delta) => {
     setZoomLevel((prev) => Math.min(Math.max(Number((prev + delta).toFixed(2)), 0.6), 2.4));
@@ -68,7 +81,7 @@ export default function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-desk-theme={prefs.deskTheme || 'light'}>
       {/* Top Studio Navigation & Controls */}
       <Toolbar
         state={state}
@@ -79,6 +92,10 @@ export default function App() {
         setFontStyle={setFontStyle}
         soundEnabled={prefs.soundEnabled}
         setSoundEnabled={setSoundEnabled}
+        deskTheme={prefs.deskTheme || 'light'}
+        setDeskTheme={setDeskTheme}
+        colorPalette={prefs.colorPalette || 'classic'}
+        setColorPalette={setColorPalette}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -99,6 +116,8 @@ export default function App() {
               inkColor={prefs.inkColor}
               fontStyle={prefs.fontStyle}
               soundEnabled={prefs.soundEnabled}
+              deskTheme={prefs.deskTheme || 'light'}
+              colorPalette={prefs.colorPalette || 'classic'}
               onOpenControls={() => setIsMobileMenuOpen(true)}
             />
           </div>
@@ -122,8 +141,11 @@ export default function App() {
               inkColor={prefs.inkColor}
               fontStyle={prefs.fontStyle}
               soundEnabled={prefs.soundEnabled}
+              deskTheme={prefs.deskTheme || 'light'}
+              colorPalette={prefs.colorPalette || 'classic'}
               svgRef={svgRef}
               onCellHover={setHoveredCell}
+              onNotify={showToast}
             />
           </div>
         </div>
@@ -219,6 +241,8 @@ export default function App() {
         isOpen={isStatsOpen}
         onClose={() => setIsStatsOpen(false)}
         state={state}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
       />
     </div>
   );

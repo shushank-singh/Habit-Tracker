@@ -1443,6 +1443,7 @@ body {
   gap: 10px;
   padding: 8px 10px;
   border-radius: 13px;
+  background-color: #ffffff;
   border: 1px solid #e4e0d8;
   box-shadow: 0 2px 6px -2px rgba(28, 25, 23, 0.05);
   transition: background-color 0.16s ease, border-color 0.16s ease;
@@ -1829,3 +1830,671 @@ body {
 .bg-transparent { background-color: transparent; }
 .text-stone-400 { color: #a8a29e; }
 .text-stone-500 { color: #78716c; }
+
+/* ========================================================================== */
+/* DESK THEME CONTROLS, VIBES POPOVER, MOODS & DRAGGABLE STICKERS             */
+/* ========================================================================== */
+.tb-theme-btn {
+  padding: 5px 7px;
+}
+.tb-theme-btn.is-active {
+  background-color: #1D9589;
+  color: #ffffff;
+}
+.tb-theme-btn.is-active:hover {
+  background-color: #167a70;
+  color: #ffffff;
+}
+
+.tb-vibes-label {
+  display: none;
+}
+@media (min-width: 1260px) {
+  .tb-vibes-label {
+    display: inline;
+  }
+}
+
+.tb-btn.is-active-pill {
+  border-color: #1D9589;
+  background-color: rgba(29, 149, 137, 0.08);
+}
+
+.vibes-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 288px;
+  background: #ffffff;
+  border: 1px solid #dedad2;
+  border-radius: 14px;
+  box-shadow: 0 18px 38px -8px rgba(28, 25, 23, 0.22);
+  padding: 12px;
+  z-index: 60;
+  color: #1c1917;
+}
+
+.vibes-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #ece8e0;
+}
+
+.vibes-pop-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.vibes-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.vibes-section:last-child {
+  margin-bottom: 0;
+}
+
+.vibes-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vibes-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #78716c;
+}
+
+.vibes-day-select {
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #292524;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  outline: none;
+  cursor: pointer;
+}
+
+.vibes-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.vibes-mood-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 9px;
+  border: 1px solid #e4e0d8;
+  background: #faf9f6;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.vibes-mood-btn:hover {
+  transform: translateY(-1px);
+  border-color: #c7c2b8;
+}
+.vibes-mood-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #44403c;
+}
+
+.vibes-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+
+.vibes-sticker-btn {
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: #f5f2eb;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.vibes-sticker-btn:hover {
+  transform: scale(1.14);
+  background: #ebe6da;
+}
+
+.vibes-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: transparent;
+  color: #b91c1c;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vibes-hint {
+  margin: 0;
+  font-size: 10.5px;
+  color: #78716c;
+  line-height: 1.35;
+}
+
+/* On-Sheet Center Mood Popover */
+.sheet-mood-popover {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 240px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid #d8d3c8;
+  border-radius: 14px;
+  box-shadow: 0 18px 36px -8px rgba(28, 25, 23, 0.25);
+  padding: 10px;
+  z-index: 35;
+  color: #1c1917;
+}
+
+.sheet-mood-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.sheet-mood-day {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.sheet-mood-step {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #292524;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet-mood-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sheet-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.sheet-mood-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 3px;
+  border-radius: 8px;
+  border: 1px solid #e4e0d8;
+  background: #faf9f6;
+  font-size: 10px;
+  font-weight: 600;
+  color: #44403c;
+  cursor: pointer;
+}
+.sheet-mood-choice > span:first-child {
+  font-size: 16px;
+  line-height: 1.1;
+}
+
+.sheet-mood-stickers {
+  border-top: 1px solid #ece8e0;
+  padding-top: 7px;
+}
+
+.sheet-mood-sub {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #78716c;
+  margin-bottom: 5px;
+}
+
+.sheet-mood-stk-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+}
+
+.sheet-mood-stk-btn {
+  height: 24px;
+  border-radius: 6px;
+  border: 0;
+  background: #f3f0e8;
+  font-size: 14px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sheet-mood-stk-btn:hover {
+  transform: scale(1.14);
+}
+
+.sheet-sticker-ring {
+  transition: stroke 0.14s ease, fill 0.14s ease;
+}
+.sheet-sticker-item:hover .sheet-sticker-ring {
+  stroke: rgba(29, 149, 137, 0.55);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  fill: rgba(255, 255, 255, 0.25);
+}
+
+/* Mobile Mood Quick Bar & Theme Chips */
+.mob-mood-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ece8e0;
+}
+
+.mob-mood-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #78716c;
+  flex-shrink: 0;
+}
+
+.mob-mood-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mob-mood-btn {
+  width: 32px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid #e4e0d8;
+  background: #ffffff;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.mob-mood-btn.is-selected {
+  transform: scale(1.08);
+}
+
+.mob-theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #44403c;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mob-theme-chip.is-selected {
+  border-color: #1D9589;
+  background: rgba(29, 149, 137, 0.12);
+  color: #0f766e;
+}
+
+/* Stats Mood Grid */
+.stats-mood-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.stats-mood-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid #e7e3db;
+  background: #faf9f6;
+}
+
+.stats-mood-lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #57534e;
+  line-height: 1.1;
+}
+
+.stats-mood-cnt {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+/* ========================================================================== */
+/* VINTAGE KRAFT (WARM SEPIA) DESK THEME                                      */
+/* ========================================================================== */
+.app-shell[data-desk-theme='sepia'] {
+  background-color: #e5d8c0;
+  background-image:
+    radial-gradient(#cbb99b 1px, transparent 1px),
+    linear-gradient(180deg, #eadfc9 0%, #decfae 100%);
+  background-size: 22px 22px, 100% 100%;
+}
+
+.app-shell[data-desk-theme='sepia'] .paper-page {
+  background-color: #fbf5e8;
+  border-color: rgba(138, 111, 78, 0.45);
+}
+
+.app-shell[data-desk-theme='sepia'] .tb-header {
+  background: rgba(248, 240, 224, 0.94);
+  border-bottom-color: #d9c9ac;
+  color: #2c1e16;
+}
+
+.app-shell[data-desk-theme='sepia'] .mob-card,
+.app-shell[data-desk-theme='sepia'] .mob-habit-row {
+  background-color: #fbf5e8;
+  border-color: #d8c8ab;
+}
+
+.app-shell[data-desk-theme='sepia'] .mob-day-hero {
+  background: linear-gradient(160deg, #fbf5e8 0%, #f3e8d2 100%);
+}
+
+/* ========================================================================== */
+/* NIGHT DESK (DARK MODE) THEME                                               */
+/* ========================================================================== */
+body[data-desk-theme='dark'] {
+  background-color: #0e1117;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] {
+  background-color: #0e1117;
+  background-image:
+    radial-gradient(#1f2633 1px, transparent 1px),
+    linear-gradient(180deg, #11151d 0%, #0b0e14 100%);
+  background-size: 22px 22px, 100% 100%;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .paper-page {
+  background-color: #1b2029;
+  border-color: #334155;
+  box-shadow:
+    0 24px 52px -12px rgba(0, 0, 0, 0.65),
+    0 8px 20px -4px rgba(0, 0, 0, 0.45);
+}
+
+.app-shell[data-desk-theme='dark'] .wheel-cell-sector:hover {
+  filter: brightness(0.88);
+}
+
+.app-shell[data-desk-theme='dark'] .editable-zone-hover:hover {
+  fill: rgba(56, 189, 248, 0.08);
+}
+
+.app-shell[data-desk-theme='dark'] .tb-header {
+  background: rgba(20, 25, 35, 0.92);
+  border-bottom-color: #2a3242;
+  color: #e2e8f0;
+  box-shadow: 0 2px 12px -4px rgba(0, 0, 0, 0.5);
+}
+
+.app-shell[data-desk-theme='dark'] .tb-brand-title,
+.app-shell[data-desk-theme='dark'] .tb-select,
+.app-shell[data-desk-theme='dark'] .mob-month-name,
+.app-shell[data-desk-theme='dark'] .mob-section-title,
+.app-shell[data-desk-theme='dark'] .mob-day-badge,
+.app-shell[data-desk-theme='dark'] .stats-title,
+.app-shell[data-desk-theme='dark'] .stats-habit-name,
+.app-shell[data-desk-theme='dark'] .stats-habit-pct,
+.app-shell[data-desk-theme='dark'] .stats-goal-name,
+.app-shell[data-desk-theme='dark'] .stats-kpi-val,
+.app-shell[data-desk-theme='dark'] .stats-donut-pct,
+.app-shell[data-desk-theme='dark'] .stats-mood-cnt,
+.app-shell[data-desk-theme='dark'] .mob-sheet-title {
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-badge-a4,
+.app-shell[data-desk-theme='dark'] .tb-tablet-strip,
+.app-shell[data-desk-theme='dark'] .tb-mobile-viewbar {
+  background: #171c26;
+  border-color: #2a3242;
+  color: #94a3b8;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-seg-group,
+.app-shell[data-desk-theme='dark'] .tb-pill,
+.app-shell[data-desk-theme='dark'] .tb-btn,
+.app-shell[data-desk-theme='dark'] .tb-icon-btn {
+  background-color: #1f2633;
+  border-color: #323c4f;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-seg-btn,
+.app-shell[data-desk-theme='dark'] .tb-btn {
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-seg-btn:hover,
+.app-shell[data-desk-theme='dark'] .tb-btn:hover,
+.app-shell[data-desk-theme='dark'] .tb-icon-btn:hover {
+  background-color: #283142;
+  color: #ffffff;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-seg-divider,
+.app-shell[data-desk-theme='dark'] .zoom-divider {
+  background-color: #323c4f;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-select option {
+  background-color: #1b2029;
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-view-switch {
+  background: #11151d;
+}
+
+.app-shell[data-desk-theme='dark'] .tb-view-tab {
+  color: #94a3b8;
+}
+.app-shell[data-desk-theme='dark'] .tb-view-tab.is-active {
+  background: #242c3b;
+  color: #f8fafc;
+}
+
+.app-shell[data-desk-theme='dark'] .floating-status-pill,
+.app-shell[data-desk-theme='dark'] .floating-zoom-dock,
+.app-shell[data-desk-theme='dark'] .toast-pill {
+  background: rgba(24, 30, 42, 0.94);
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .zoom-btn,
+.app-shell[data-desk-theme='dark'] .zoom-readout,
+.app-shell[data-desk-theme='dark'] .status-text-muted {
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .zoom-btn:hover,
+.app-shell[data-desk-theme='dark'] .zoom-readout:hover {
+  background-color: #283142;
+}
+
+.app-shell[data-desk-theme='dark'] .toast-undo-btn {
+  background-color: #252e3f;
+  border-color: #3b475e;
+}
+
+.app-shell[data-desk-theme='dark'] .vibes-popover,
+.app-shell[data-desk-theme='dark'] .sheet-mood-popover {
+  background: #1b212c;
+  border-color: #334155;
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .vibes-pop-head,
+.app-shell[data-desk-theme='dark'] .sheet-mood-stickers,
+.app-shell[data-desk-theme='dark'] .mob-mood-bar {
+  border-color: #2d3748;
+}
+
+.app-shell[data-desk-theme='dark'] .vibes-day-select,
+.app-shell[data-desk-theme='dark'] .vibes-mood-btn,
+.app-shell[data-desk-theme='dark'] .vibes-sticker-btn,
+.app-shell[data-desk-theme='dark'] .sheet-mood-step,
+.app-shell[data-desk-theme='dark'] .sheet-mood-choice,
+.app-shell[data-desk-theme='dark'] .sheet-mood-stk-btn,
+.app-shell[data-desk-theme='dark'] .mob-mood-btn,
+.app-shell[data-desk-theme='dark'] .mob-theme-chip {
+  background: #242b38;
+  border-color: #364154;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .vibes-mood-name,
+.app-shell[data-desk-theme='dark'] .sheet-mood-day,
+.app-shell[data-desk-theme='dark'] .vibes-label,
+.app-shell[data-desk-theme='dark'] .vibes-hint,
+.app-shell[data-desk-theme='dark'] .sheet-mood-sub,
+.app-shell[data-desk-theme='dark'] .mob-mood-label {
+  color: #94a3b8;
+}
+
+/* Dark Stats Drawer */
+.app-shell[data-desk-theme='dark'] .stats-drawer {
+  background: #141923;
+  border-left-color: #2a3242;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-header,
+.app-shell[data-desk-theme='dark'] .stats-footer {
+  background: #1a202c;
+  border-color: #2a3242;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-hero-card,
+.app-shell[data-desk-theme='dark'] .stats-chart-card,
+.app-shell[data-desk-theme='dark'] .stats-habit-card,
+.app-shell[data-desk-theme='dark'] .stats-goal-row,
+.app-shell[data-desk-theme='dark'] .stats-quote-card {
+  background: #1b2230;
+  border-color: #2d3748;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-kpi-box,
+.app-shell[data-desk-theme='dark'] .stats-mood-pill {
+  background: #222a3a;
+  border-color: #323d52;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-quote-text,
+.app-shell[data-desk-theme='dark'] .stats-section-title,
+.app-shell[data-desk-theme='dark'] .stats-mood-lbl,
+.app-shell[data-desk-theme='dark'] .stats-kpi-lbl,
+.app-shell[data-desk-theme='dark'] .stats-quote-nudge,
+.app-shell[data-desk-theme='dark'] .stats-habit-frac {
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-mini-track,
+.app-shell[data-desk-theme='dark'] .stats-wbar-track {
+  background: #283142;
+}
+
+.app-shell[data-desk-theme='dark'] .stats-quote-next {
+  background: #242c3c;
+  border-color: #364154;
+  color: #cbd5e1;
+}
+
+/* Dark Mobile Cards & Bottom Sheet */
+.app-shell[data-desk-theme='dark'] .mob-card,
+.app-shell[data-desk-theme='dark'] .mob-habit-row,
+.app-shell[data-desk-theme='dark'] .mob-day-pill,
+.app-shell[data-desk-theme='dark'] .mob-sheet-panel,
+.app-shell[data-desk-theme='dark'] .mob-sheet-action-btn {
+  background: #1b212c;
+  border-color: #2e3748;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .mob-day-hero {
+  background: linear-gradient(160deg, #1e2532 0%, #171c26 100%);
+}
+
+.app-shell[data-desk-theme='dark'] .mob-day-nav,
+.app-shell[data-desk-theme='dark'] .mob-week-pill,
+.app-shell[data-desk-theme='dark'] .mob-sheet-select {
+  background: #242b38;
+  border-color: #364154;
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .mob-nav-arrow {
+  background: #161b24;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .mob-weekly-item,
+.app-shell[data-desk-theme='dark'] .mob-monthly-item,
+.app-shell[data-desk-theme='dark'] .mob-note-line,
+.app-shell[data-desk-theme='dark'] .mob-sheet-header {
+  border-color: #2a3342;
+}
+
+.app-shell[data-desk-theme='dark'] .mob-check-btn {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: #475569;
+}
+
+.app-shell[data-desk-theme='dark'] .mob-day-subtitle,
+.app-shell[data-desk-theme='dark'] .mob-section-meta,
+.app-shell[data-desk-theme='dark'] .mob-sheet-label {
+  color: #94a3b8;
+}

@@ -8,7 +8,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { NUMBER_BOX_COLORS, TRACK_COLORS } from './HabitTrackerSheet';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
 import {
   STATUS_COLORS,
@@ -16,6 +15,11 @@ import {
   getNextCheckStatus,
   getNextMonthlyStatus,
 } from '../utils/habitStatus';
+import {
+  MOOD_OPTIONS,
+  getPalette,
+  getDisplayInkColor,
+} from '../utils/themes';
 
 export default function MobileTrackerView({
   state,
@@ -23,12 +27,21 @@ export default function MobileTrackerView({
   inkColor,
   fontStyle,
   soundEnabled,
+  deskTheme = 'light',
+  colorPalette = 'classic',
   onOpenControls,
 }) {
   const totalDays = state.monthType || 31;
   const [selectedDay, setSelectedDay] = useState(1);
   const [showAllWeekly, setShowAllWeekly] = useState(false);
   const dayStripRef = useRef(null);
+
+  const activePalette = getPalette(colorPalette);
+  const numberBoxColors = activePalette.numberBoxColors;
+  const trackColors = activePalette.trackColors;
+  const paletteTheme = activePalette.themeColors;
+  const paperInkColor = getDisplayInkColor(inkColor, deskTheme, 'paper');
+  const barInkColor = getDisplayInkColor(inkColor, deskTheme, 'pastel');
 
   useEffect(() => {
     if (selectedDay > totalDays) {
@@ -74,7 +87,7 @@ export default function MobileTrackerView({
           particleCount: 40,
           spread: 55,
           origin: { y: 0.7 },
-          colors: ['#E06B5E', '#F0C944', '#64B76B', '#55A2D7', '#D472A8'],
+          colors: numberBoxColors.slice(0, 5),
         });
       }
     }
@@ -126,6 +139,17 @@ export default function MobileTrackerView({
     setState({ ...state, notes });
   };
 
+  const handleSetDayMood = (moodId) => {
+    const nextMoods = { ...(state.moods || {}) };
+    if (nextMoods[selectedDay] === moodId) {
+      delete nextMoods[selectedDay];
+    } else {
+      nextMoods[selectedDay] = moodId;
+    }
+    setState({ ...state, moods: nextMoods });
+    playPenTickSound(soundEnabled);
+  };
+
   const weeklyRows = state.weeklyHabits || [];
   const lastFilledWeeklyIdx = weeklyRows.reduce(
     (acc, w, i) =>
@@ -139,14 +163,25 @@ export default function MobileTrackerView({
   return (
     <div className="mob-container">
       {/* Month Hero & Day Stepper */}
-      <section className="mob-card mob-day-hero">
+      <section
+        className="mob-card mob-day-hero"
+        style={{ borderTopColor: paletteTheme.goldBanner }}
+      >
         <div className="mob-hero-top">
           <div>
             <button onClick={onOpenControls} className="mob-month-chip">
               <span className="font-serif italic mob-month-name">
                 {state.month || 'Select Month'}
               </span>
-              <span className="mob-month-days">{totalDays} days</span>
+              <span
+                className="mob-month-days"
+                style={{
+                  color: paletteTheme.tealBanner,
+                  backgroundColor: `${paletteTheme.tealBanner}18`,
+                }}
+              >
+                {totalDays} days
+              </span>
             </button>
             <p className="mob-day-subtitle">
               {namedDailyIndices.length > 0
@@ -203,6 +238,32 @@ export default function MobileTrackerView({
             );
           })}
         </div>
+
+        {/* Daily Mood Quick-Tap Bar */}
+        <div className="mob-mood-bar">
+          <span className="mob-mood-label">Mood:</span>
+          <div className="mob-mood-pills">
+            {MOOD_OPTIONS.map((m) => {
+              const isSelected = state.moods?.[selectedDay] === m.id;
+              return (
+                <button
+                  key={`mob-mood-${m.id}`}
+                  onClick={() => handleSetDayMood(m.id)}
+                  className={`mob-mood-btn ${isSelected ? 'is-selected' : ''}`}
+                  style={
+                    isSelected
+                      ? { borderColor: m.color, backgroundColor: `${m.color}22` }
+                      : undefined
+                  }
+                  title={`Day ${selectedDay}: ${m.label}`}
+                  aria-label={`Mood ${m.label}`}
+                >
+                  <span>{m.emoji}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* Daily Habits (1–10 Rainbow Cards) */}
@@ -213,7 +274,7 @@ export default function MobileTrackerView({
         </div>
 
         <div className="mob-habit-list">
-          {TRACK_COLORS.map((pastel, idx) => {
+          {trackColors.map((pastel, idx) => {
             const habit = state.dailyHabits[idx] || { id: idx + 1, num: `${idx + 1}`, name: '' };
             const status = getCheckStatus(state.checks?.[`${idx}-${selectedDay}`]);
 
@@ -226,19 +287,21 @@ export default function MobileTrackerView({
                     status === 'done'
                       ? pastel
                       : status === 'missed'
-                      ? '#fef2f2'
-                      : '#ffffff',
+                      ? deskTheme === 'dark'
+                        ? 'rgba(185, 28, 28, 0.22)'
+                        : '#fef2f2'
+                      : undefined,
                   borderColor:
                     status === 'done'
-                      ? NUMBER_BOX_COLORS[idx]
+                      ? numberBoxColors[idx]
                       : status === 'missed'
                       ? '#fca5a5'
-                      : '#e4e0d8',
+                      : undefined,
                 }}
               >
                 <span
                   className="mob-num-badge"
-                  style={{ backgroundColor: NUMBER_BOX_COLORS[idx] }}
+                  style={{ backgroundColor: numberBoxColors[idx] }}
                 >
                   {habit.num || idx + 1}
                 </span>
@@ -250,7 +313,7 @@ export default function MobileTrackerView({
                   onChange={(e) => updateDailyName(idx, e.target.value)}
                   className="mob-inline-input"
                   style={{
-                    color: inkColor,
+                    color: status === 'done' ? barInkColor : paperInkColor,
                     fontFamily: penFontFamily,
                     fontSize: fontStyle === 'handwriting' ? '20px' : '14px',
                     fontWeight: fontStyle === 'handwriting' ? 600 : 500,
@@ -314,7 +377,7 @@ export default function MobileTrackerView({
                 onChange={(e) => updateWeeklyName(rIdx, e.target.value)}
                 className="mob-inline-input"
                 style={{
-                  color: inkColor,
+                  color: paperInkColor,
                   fontFamily: penFontFamily,
                   fontSize: fontStyle === 'handwriting' ? '19px' : '13.5px',
                   fontWeight: fontStyle === 'handwriting' ? 600 : 500,
@@ -429,7 +492,7 @@ export default function MobileTrackerView({
                 onChange={(e) => updateNote(noteIdx, e.target.value)}
                 className="mob-inline-input"
                 style={{
-                  color: inkColor,
+                  color: paperInkColor,
                   fontFamily: penFontFamily,
                   fontSize: fontStyle === 'handwriting' ? '19px' : '13.5px',
                   fontWeight: fontStyle === 'handwriting' ? 600 : 500,
