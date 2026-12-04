@@ -16,6 +16,11 @@ import { STATUS_COLORS, getCheckStatus } from '../utils/habitStatus';
 import { MOOD_OPTIONS, getPalette } from '../utils/themes';
 import { getSortedArchiveEntries } from '../utils/archive';
 import {
+  isSheetCurrentMonth,
+  getTodayParts,
+  getTimeGreeting,
+} from '../utils/dateTime';
+import {
   computeHabitStreakStats,
   evaluateMilestoneBadges,
   computeWeeklySummaries,
@@ -74,6 +79,7 @@ export default function StatsDrawer({
   onClose,
   state,
   archive,
+  todayDate = new Date(),
   onSelectMonthKey,
   onOpenStory,
   deskTheme = 'light',
@@ -84,10 +90,16 @@ export default function StatsDrawer({
 
   if (!isOpen) return null;
 
+  const todayInfo = getTodayParts(todayDate);
+  const greeting = getTimeGreeting(todayDate);
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
   const activePalette = getPalette(colorPalette);
   const numberBoxColors = activePalette.numberBoxColors;
   const trackColors = activePalette.trackColors;
   const totalDays = state.monthType || 31;
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), totalDays)
+    : null;
 
   // Per-habit breakdown (with Streak Shield freeze support)
   const habitStats = (state.dailyHabits || [])
@@ -118,6 +130,16 @@ export default function StatsDrawer({
   const totalFrozen = habitStats.reduce((sum, h) => sum + h.frozenDays, 0);
   const totalRemaining = Math.max(0, totalPossible - totalCompleted - totalMissed - totalFrozen);
   const overallRate = totalPossible > 0 ? Math.round((totalCompleted / totalPossible) * 100) : 0;
+  let elapsedDone = 0;
+  if (todayDayNum && activeCount > 0) {
+    habitStats.forEach((h) => {
+      for (let i = 0; i < todayDayNum; i++) {
+        if (h.dayStatuses[i]?.status === 'done') elapsedDone++;
+      }
+    });
+  }
+  const paceTotal = todayDayNum ? activeCount * todayDayNum : 0;
+  const paceRate = paceTotal > 0 ? Math.round((elapsedDone / paceTotal) * 100) : overallRate;
   const topStreak = habitStats.reduce((max, h) => Math.max(max, h.bestStreak), 0);
   const topCurrentStreak = habitStats.reduce((max, h) => Math.max(max, h.currentStreak), 0);
 
@@ -222,6 +244,9 @@ export default function StatsDrawer({
               <h2 className="stats-title font-serif italic">
                 {state.month || 'Monthly'} {state.year || ''} Study Analytics
               </h2>
+              <p className="archive-subtitle">
+                {greeting} · {todayInfo.shortDateLabel}, {todayInfo.year} · {todayInfo.timeShort}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -341,6 +366,11 @@ export default function StatsDrawer({
               <span><i style={{ background: STATUS_COLORS.done }} /> Completed ({totalCompleted})</span>
               <span><i style={{ background: STATUS_COLORS.missed }} /> Missed ({totalMissed})</span>
               <span><i style={{ background: '#e2ddd3' }} /> Remaining ({totalRemaining})</span>
+              {todayDayNum && (
+                <span>
+                  <strong style={{ color: '#1D9589' }}>Pace (Days 1–{todayDayNum}): {paceRate}%</strong>
+                </span>
+              )}
             </div>
           </div>
 
@@ -417,8 +447,9 @@ export default function StatsDrawer({
 
                 {/* Interactive Points & X-axis Labels */}
                 {chartPoints.map((pt) => {
+                  const isTodayPt = todayDayNum === pt.day;
                   const showLabel =
-                    pt.day === 1 || pt.day === totalDays || pt.day % 5 === 0;
+                    pt.day === 1 || pt.day === totalDays || pt.day % 5 === 0 || isTodayPt;
                   const isHov = hoveredDay === pt.day;
                   return (
                     <g
@@ -433,13 +464,27 @@ export default function StatsDrawer({
                         height={PLOT_H + PAD_B}
                         fill="transparent"
                       />
-                      {(pt.done > 0 || pt.missed > 0 || isHov) && (
+                      {isTodayPt && (
+                        <line
+                          x1={pt.x}
+                          y1={PAD_T}
+                          x2={pt.x}
+                          y2={PAD_T + PLOT_H}
+                          stroke="#1D9589"
+                          strokeWidth="1"
+                          strokeDasharray="3 2"
+                          opacity="0.65"
+                        />
+                      )}
+                      {(pt.done > 0 || pt.missed > 0 || isHov || isTodayPt) && (
                         <circle
                           cx={pt.x}
                           cy={pt.y}
-                          r={isHov ? 4.4 : pt.isPerfect ? 3.4 : 2.5}
+                          r={isHov ? 4.4 : isTodayPt ? 4 : pt.isPerfect ? 3.4 : 2.5}
                           fill={
-                            pt.isPerfect
+                            isTodayPt
+                              ? '#1D9589'
+                              : pt.isPerfect
                               ? STATUS_COLORS.done
                               : pt.missed > 0 && pt.done === 0
                               ? STATUS_COLORS.missed
@@ -455,10 +500,10 @@ export default function StatsDrawer({
                           y={CHART_H - 5}
                           textAnchor="middle"
                           fontSize="8.5"
-                          fill={isHov ? '#1c1917' : '#78716c'}
-                          fontWeight={isHov ? '700' : '500'}
+                          fill={isTodayPt ? '#1D9589' : isHov ? '#1c1917' : '#78716c'}
+                          fontWeight={isTodayPt || isHov ? '700' : '500'}
                         >
-                          {pt.day}
+                          {isTodayPt ? `${pt.day}*` : pt.day}
                         </text>
                       )}
                     </g>

@@ -15,6 +15,13 @@ import { getCheckStatus } from '../utils/habitStatus';
 import { getPalette } from '../utils/themes';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
 import { exportTasksToCSV } from '../utils/tasks';
+import {
+  isSheetCurrentMonth,
+  getEffectiveDayForSheet,
+  getTodayParts,
+  formatSheetDayLabel,
+  formatRelativeTimestamp,
+} from '../utils/dateTime';
 
 const FILTERS = [
   { id: 'myday', label: 'My Day', icon: '☀️' },
@@ -32,12 +39,19 @@ export default function TasksDrawer({
   setTasks,
   soundEnabled = true,
   colorPalette = 'classic',
+  todayDate = new Date(),
   onStartFocusForTask,
   onNotify,
 }) {
   const totalDays = state?.monthType || 31;
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), totalDays)
+    : null;
+  const todayInfo = getTodayParts(todayDate);
+
   const [selectedDay, setSelectedDay] = useState(() =>
-    Math.min(new Date().getDate(), totalDays)
+    getEffectiveDayForSheet(state, todayDate)
   );
   const [filter, setFilter] = useState('myday');
   const [autoTickHabit, setAutoTickHabit] = useState(true);
@@ -47,8 +61,8 @@ export default function TasksDrawer({
   const [inlineDrafts, setInlineDrafts] = useState({});
 
   useEffect(() => {
-    if (selectedDay > totalDays) setSelectedDay(totalDays);
-  }, [totalDays, selectedDay]);
+    setSelectedDay(getEffectiveDayForSheet(state, todayDate));
+  }, [state?.month, state?.year, totalDays, todayDayNum]);
 
   const namedHabits = (state?.dailyHabits || [])
     .map((h, idx) => (h.name?.trim() ? { idx, num: h.num || `${idx + 1}`, name: h.name.trim() } : null))
@@ -231,12 +245,24 @@ export default function TasksDrawer({
                 My Day & Habit Sub-Tasks
               </h2>
               <p className="azur-subtitle">
-                Auto-synced with your {namedHabits.length} Daily Habits · 100% Offline
+                {todayInfo.shortDateLabel}, {todayInfo.year} · {todayInfo.timeShort} ·{' '}
+                {namedHabits.length} Daily Habits
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
+            {todayDayNum && selectedDay !== todayDayNum && (
+              <button
+                type="button"
+                onClick={() => setSelectedDay(todayDayNum)}
+                className="dt-jump-today-btn"
+                style={{ color: accentColor, borderColor: `${accentColor}55` }}
+                title={`Jump to Today (Day ${todayDayNum})`}
+              >
+                Today
+              </button>
+            )}
             <select
               value={selectedDay}
               onChange={(e) => setSelectedDay(Number(e.target.value))}
@@ -244,11 +270,20 @@ export default function TasksDrawer({
               aria-label="Target Day on Habit Wheel"
               title="Day to sync habit checkmarks"
             >
-              {Array.from({ length: totalDays }, (_, i) => (
-                <option key={`tday-${i + 1}`} value={i + 1}>
-                  Day {i + 1}
-                </option>
-              ))}
+              {Array.from({ length: totalDays }, (_, i) => {
+                const d = i + 1;
+                const label = formatSheetDayLabel(
+                  state,
+                  d,
+                  { weekday: 'short', month: 'short', day: 'numeric' },
+                  todayDate
+                );
+                return (
+                  <option key={`tday-${d}`} value={d}>
+                    Day {d}{todayDayNum === d ? ' (Today)' : ''} · {label}
+                  </option>
+                );
+              })}
             </select>
             <button
               onClick={onClose}
@@ -266,7 +301,16 @@ export default function TasksDrawer({
           <div className="azur-momentum-card" style={{ borderColor: `${accentColor}38` }}>
             <div className="flex items-center justify-between gap-2 mb-2">
               <div>
-                <div className="azur-momentum-eyebrow">DAILY MOMENTUM · DAY {selectedDay}</div>
+                <div className="azur-momentum-eyebrow">
+                  DAILY MOMENTUM · DAY {selectedDay} ·{' '}
+                  {formatSheetDayLabel(
+                    state,
+                    selectedDay,
+                    { weekday: 'short', month: 'short', day: 'numeric' },
+                    todayDate
+                  ).toUpperCase()}
+                  {todayDayNum === selectedDay ? ' · TODAY' : ''}
+                </div>
                 <div className="azur-momentum-title">
                   {myDayTasks.length === 0
                     ? 'Add study topics or tasks under any habit below'
@@ -449,7 +493,14 @@ export default function TasksDrawer({
                               )}
                             </button>
 
-                            <span className="azur-task-title flex-1 min-w-0">{t.title}</span>
+                            <div className="flex-1 min-w-0">
+                              <span className="azur-task-title block truncate">{t.title}</span>
+                              {t.createdAt && (
+                                <span className="dt-task-time">
+                                  {formatRelativeTimestamp(t.createdAt, todayDate)}
+                                </span>
+                              )}
+                            </div>
 
                             {!t.completed && onStartFocusForTask && (
                               <button
@@ -546,7 +597,14 @@ export default function TasksDrawer({
                     >
                       {t.completed && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
                     </button>
-                    <span className="azur-task-title flex-1 min-w-0">{t.title}</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="azur-task-title block truncate">{t.title}</span>
+                      {t.createdAt && (
+                        <span className="dt-task-time">
+                          {formatRelativeTimestamp(t.createdAt, todayDate)}
+                        </span>
+                      )}
+                    </div>
                     {!t.completed && onStartFocusForTask && (
                       <button
                         type="button"

@@ -13,6 +13,10 @@ import {
 import confetti from 'canvas-confetti';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
 import { getPalette } from '../utils/themes';
+import {
+  isSheetCurrentMonth,
+  getEffectiveDayForSheet,
+} from '../utils/dateTime';
 
 const MODES = {
   focus: { id: 'focus', label: 'Focus', defaultMins: 25 },
@@ -35,6 +39,7 @@ export default function FocusTimerWidget({
   setState,
   soundEnabled = true,
   colorPalette = 'classic',
+  todayDate = new Date(),
   activeFocusTask = null,
   onClearFocusTask,
   onCompleteFocusTask,
@@ -54,8 +59,12 @@ export default function FocusTimerWidget({
   const [isMinimized, setIsMinimized] = useState(false);
   const [sessionsDone, setSessionsDone] = useState(0);
   const [autoTick, setAutoTick] = useState(true);
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), totalDays)
+    : null;
   const [selectedDay, setSelectedDay] = useState(() =>
-    Math.min(new Date().getDate(), totalDays)
+    getEffectiveDayForSheet(state, todayDate)
   );
   const [selectedHabitIdx, setSelectedHabitIdx] = useState(() => {
     const studyHabit = namedHabits.find((h) =>
@@ -76,8 +85,8 @@ export default function FocusTimerWidget({
       : activePalette.themeColors.goldBanner;
 
   useEffect(() => {
-    if (selectedDay > totalDays) setSelectedDay(totalDays);
-  }, [totalDays, selectedDay]);
+    setSelectedDay(getEffectiveDayForSheet(state, todayDate));
+  }, [state?.month, state?.year, totalDays, todayDayNum]);
 
   // Sync linked habit & day when user launches Focus from a My Day sub-task
   useEffect(() => {
@@ -392,7 +401,14 @@ export default function FocusTimerWidget({
         </svg>
         <div className="focus-ring-center">
           <span className="focus-time-readout">{formatMMSS(secondsLeft)}</span>
-          <span className="focus-mode-sub">{MODES[mode].label}</span>
+          <span className="focus-mode-sub">
+            {secondsLeft > 0
+              ? `Ends ${new Date(todayDate.getTime() + secondsLeft * 1000).toLocaleTimeString(undefined, {
+                  hour: 'numeric',
+                  minute: '2-digit',
+                })}`
+              : MODES[mode].label}
+          </span>
         </div>
       </div>
 
@@ -476,11 +492,14 @@ export default function FocusTimerWidget({
             className="focus-select focus-day-sel"
             aria-label="Day to mark complete"
           >
-            {Array.from({ length: totalDays }, (_, i) => (
-              <option key={`fday-${i + 1}`} value={i + 1}>
-                Day {i + 1}
-              </option>
-            ))}
+            {Array.from({ length: totalDays }, (_, i) => {
+              const d = i + 1;
+              return (
+                <option key={`fday-${d}`} value={d}>
+                  Day {d}{todayDayNum === d ? ' (Today)' : ''}
+                </option>
+              );
+            })}
           </select>
         </div>
 

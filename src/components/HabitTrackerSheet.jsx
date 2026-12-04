@@ -17,6 +17,13 @@ import {
   getFontSpec,
 } from '../utils/themes';
 import confetti from 'canvas-confetti';
+import { getDaysForMonth } from '../utils/archive';
+import {
+  MONTH_NAMES,
+  isSheetCurrentMonth,
+  getEffectiveDayForSheet,
+  formatSheetDayLabel,
+} from '../utils/dateTime';
 
 // Saturated number square colors (1–10) matching Habit_Tracker_A3.pdf
 export const NUMBER_BOX_COLORS = COLOR_PALETTES.classic.numberBoxColors;
@@ -33,84 +40,118 @@ export const THEME_COLORS = {
   gridStroke: '#222222',
 };
 
-// Sample initial data (31-day month so the default wheel shows 1..31 like Habit_Tracker_A3.pdf)
-export const SAMPLE_INITIAL_STATE = {
-  month: 'March',
-  year: new Date().getFullYear(),
-  monthType: 31,
-  dailyHabits: [
-    { id: 1, num: '1', name: 'Morning Stretch / Pilates' },
-    { id: 2, num: '2', name: 'Drink 2L Water' },
-    { id: 3, num: '3', name: 'Take Vitamins & Probiotics' },
-    { id: 4, num: '4', name: 'Read 20 Pages' },
-    { id: 5, num: '5', name: '10,000 Steps Walk' },
-    { id: 6, num: '6', name: 'Mindful Journaling' },
-    { id: 7, num: '7', name: 'No Sugar After Dinner' },
-    { id: 8, num: '8', name: 'Deep Focus Session (90m)' },
-    { id: 9, num: '9', name: 'Skincare Routine' },
-    { id: 10, num: '10', name: 'Sleep Before 11 PM' },
-  ],
-  weeklyHabits: [
-    { id: 1, name: 'Meal prep for the week', weeks: [true, true, false, false, false] },
-    { id: 2, name: 'Call family & catch up', weeks: [true, false, false, false, false] },
-    { id: 3, name: 'Clean & reset workspace', weeks: [true, true, false, false, false] },
-    { id: 4, name: 'Long outdoor run / hike', weeks: [true, false, false, false, false] },
-    { id: 5, name: 'Review weekly budget', weeks: [false, true, false, false, false] },
-    { id: 6, name: '', weeks: [false, false, false, false, false] },
-    { id: 7, name: '', weeks: [false, false, false, false, false] },
-    { id: 8, name: '', weeks: [false, false, false, false, false] },
-    { id: 9, name: '', weeks: [false, false, false, false, false] },
-    { id: 10, name: '', weeks: [false, false, false, false, false] },
-  ],
-  monthlyHabits: [
-    { id: 1, name: 'Finish 2 books this month', status: '✓' },
-    { id: 2, name: 'Full digital declutter day', status: '' },
-    { id: 3, name: 'Plan next month goals', status: '' },
-    { id: 4, name: '', status: '' },
-  ],
-  checks: {
-    '0-1': true, '1-1': true, '2-1': true, '3-1': true, '4-1': true, '5-1': true, '7-1': true, '8-1': true, '9-1': true,
-    '0-2': true, '1-2': true, '2-2': true, '3-2': true, '5-2': true, '6-2': true, '7-2': true, '8-2': true,
-    '0-3': true, '1-3': true, '2-3': true, '4-3': true, '5-3': true, '6-3': true, '8-3': true, '9-3': true,
-    '0-4': true, '1-4': true, '2-4': true, '3-4': true, '4-4': true, '6-4': true, '7-4': true, '8-4': true, '9-4': true,
-    '0-5': true, '1-5': true, '2-5': true, '3-5': true, '4-5': true, '5-5': true, '7-5': true, '8-5': true,
-    '0-6': true, '1-6': true, '2-6': true, '4-6': true, '5-6': true, '6-6': true, '8-6': true, '9-6': true,
-    '0-7': true, '1-7': true, '2-7': true, '3-7': true, '5-7': true, '7-7': true, '8-7': true,
-    '0-8': true, '1-8': true, '2-8': true, '3-8': true, '4-8': true,
-  },
-  notes: [
-    '',
-    'Focus on consistency over perfection.',
-    'Keep water bottle on desk all morning.',
-    'Sunday evening reset makes Monday effortless.',
-    '',
-    '',
-  ],
-  moods: {
-    1: 'radiant',
-    2: 'focused',
-    3: 'happy',
-    4: 'focused',
-    5: 'calm',
-    6: 'happy',
-    7: 'radiant',
-    8: 'focused',
-  },
-  stickers: [
-    { id: 'sample-stk-1', emoji: '☕', x: 762, y: 144, scale: 1, rotation: 8 },
-    { id: 'sample-stk-2', emoji: '✨', x: 1185, y: 842, scale: 1, rotation: -10 },
-  ],
-  dailyNotes: {
-    1: 'Strong start to the month! Morning stretch + deep focus felt effortless.',
-    4: 'Finished 20 pages before lunch and stayed hydrated all day.',
-    7: 'Great weekend reset — ready to keep the streak going.',
-  },
+const BASE_SAMPLE_CHECKS = {
+  '0-1': true, '1-1': true, '2-1': true, '3-1': true, '4-1': true, '5-1': true, '7-1': true, '8-1': true, '9-1': true,
+  '0-2': true, '1-2': true, '2-2': true, '3-2': true, '5-2': true, '6-2': true, '7-2': true, '8-2': true,
+  '0-3': true, '1-3': true, '2-3': true, '4-3': true, '5-3': true, '6-3': true, '8-3': true, '9-3': true,
+  '0-4': true, '1-4': true, '2-4': true, '3-4': true, '4-4': true, '6-4': true, '7-4': true, '8-4': true, '9-4': true,
+  '0-5': true, '1-5': true, '2-5': true, '3-5': true, '4-5': true, '5-5': true, '7-5': true, '8-5': true,
+  '0-6': true, '1-6': true, '2-6': true, '4-6': true, '5-6': true, '6-6': true, '8-6': true, '9-6': true,
+  '0-7': true, '1-7': true, '2-7': true, '3-7': true, '5-7': true, '7-7': true, '8-7': true,
+  '0-8': true, '1-8': true, '2-8': true, '3-8': true, '4-8': true,
 };
 
+const BASE_SAMPLE_MOODS = {
+  1: 'radiant',
+  2: 'focused',
+  3: 'happy',
+  4: 'focused',
+  5: 'calm',
+  6: 'happy',
+  7: 'radiant',
+  8: 'focused',
+};
+
+const BASE_SAMPLE_NOTES = {
+  1: 'Strong start to the month! Morning stretch + deep focus felt effortless.',
+  4: 'Finished 20 pages before lunch and stayed hydrated all day.',
+  7: 'Great weekend reset — ready to keep the streak going.',
+};
+
+/**
+ * Builds sample sheet state anchored to the real current month, year, and date.
+ */
+export function buildSampleInitialState(date = new Date()) {
+  const year = date.getFullYear();
+  const monthName = MONTH_NAMES[date.getMonth()] || 'January';
+  const monthType = getDaysForMonth(monthName, year);
+  const sampleMaxDay = Math.max(1, Math.min(date.getDate(), 8, monthType));
+
+  const checks = {};
+  Object.entries(BASE_SAMPLE_CHECKS).forEach(([key, val]) => {
+    const day = Number(key.split('-')[1]);
+    if (day <= sampleMaxDay) checks[key] = val;
+  });
+
+  const moods = {};
+  Object.entries(BASE_SAMPLE_MOODS).forEach(([dayKey, val]) => {
+    if (Number(dayKey) <= sampleMaxDay) moods[dayKey] = val;
+  });
+
+  const dailyNotes = {};
+  Object.entries(BASE_SAMPLE_NOTES).forEach(([dayKey, val]) => {
+    if (Number(dayKey) <= sampleMaxDay) dailyNotes[dayKey] = val;
+  });
+
+  return {
+    month: monthName,
+    year,
+    monthType,
+    dailyHabits: [
+      { id: 1, num: '1', name: 'Morning Stretch / Pilates' },
+      { id: 2, num: '2', name: 'Drink 2L Water' },
+      { id: 3, num: '3', name: 'Take Vitamins & Probiotics' },
+      { id: 4, num: '4', name: 'Read 20 Pages' },
+      { id: 5, num: '5', name: '10,000 Steps Walk' },
+      { id: 6, num: '6', name: 'Mindful Journaling' },
+      { id: 7, num: '7', name: 'No Sugar After Dinner' },
+      { id: 8, num: '8', name: 'Deep Focus Session (90m)' },
+      { id: 9, num: '9', name: 'Skincare Routine' },
+      { id: 10, num: '10', name: 'Sleep Before 11 PM' },
+    ],
+    weeklyHabits: [
+      { id: 1, name: 'Meal prep for the week', weeks: [true, sampleMaxDay >= 8, false, false, false] },
+      { id: 2, name: 'Call family & catch up', weeks: [true, false, false, false, false] },
+      { id: 3, name: 'Clean & reset workspace', weeks: [true, sampleMaxDay >= 8, false, false, false] },
+      { id: 4, name: 'Long outdoor run / hike', weeks: [true, false, false, false, false] },
+      { id: 5, name: 'Review weekly budget', weeks: [false, sampleMaxDay >= 8, false, false, false] },
+      { id: 6, name: '', weeks: [false, false, false, false, false] },
+      { id: 7, name: '', weeks: [false, false, false, false, false] },
+      { id: 8, name: '', weeks: [false, false, false, false, false] },
+      { id: 9, name: '', weeks: [false, false, false, false, false] },
+      { id: 10, name: '', weeks: [false, false, false, false, false] },
+    ],
+    monthlyHabits: [
+      { id: 1, name: 'Finish 2 books this month', status: '✓' },
+      { id: 2, name: 'Full digital declutter day', status: '' },
+      { id: 3, name: 'Plan next month goals', status: '' },
+      { id: 4, name: '', status: '' },
+    ],
+    checks,
+    notes: [
+      '',
+      'Focus on consistency over perfection.',
+      'Keep water bottle on desk all morning.',
+      'Sunday evening reset makes Monday effortless.',
+      '',
+      '',
+    ],
+    moods,
+    stickers: [
+      { id: 'sample-stk-1', emoji: '☕', x: 762, y: 144, scale: 1, rotation: 8 },
+      { id: 'sample-stk-2', emoji: '✨', x: 1185, y: 842, scale: 1, rotation: -10 },
+    ],
+    dailyNotes,
+  };
+}
+
+// Sample initial data anchored to the user's current month & date
+export const SAMPLE_INITIAL_STATE = buildSampleInitialState();
+
 export const BLANK_INITIAL_STATE = {
-  month: '',
+  month: MONTH_NAMES[new Date().getMonth()],
   year: new Date().getFullYear(),
-  monthType: 31,
+  monthType: getDaysForMonth(MONTH_NAMES[new Date().getMonth()], new Date().getFullYear()),
   dailyHabits: Array.from({ length: 10 }, (_, idx) => ({
     id: idx + 1,
     num: `${idx + 1}`,
@@ -191,13 +232,14 @@ export default function HabitTrackerSheet({
   soundEnabled = true,
   deskTheme = 'light',
   colorPalette = 'classic',
+  todayDate = new Date(),
   svgRef,
   onCellHover,
   onNotify,
   onOpenJournal,
 }) {
   const [activeEdit, setActiveEdit] = useState(null); // { kind, index }
-  const [moodDay, setMoodDay] = useState(1);
+  const [moodDay, setMoodDay] = useState(() => getEffectiveDayForSheet(state, todayDate));
   const [isMoodPickerOpen, setIsMoodPickerOpen] = useState(false);
   const [draggingStickerId, setDraggingStickerId] = useState(null);
   const inputRef = useRef(null);
@@ -218,10 +260,14 @@ export default function HabitTrackerSheet({
 
   const TOTAL_DAYS = state.monthType || 31;
   const DEG_PER_DAY = 270 / TOTAL_DAYS;
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), TOTAL_DAYS)
+    : null;
 
   useEffect(() => {
-    if (moodDay > TOTAL_DAYS) setMoodDay(TOTAL_DAYS);
-  }, [TOTAL_DAYS, moodDay]);
+    setMoodDay(getEffectiveDayForSheet(state, todayDate));
+  }, [state.month, state.year, TOTAL_DAYS, todayDayNum]);
 
   useEffect(() => {
     if (!isMoodPickerOpen) return;
@@ -667,6 +713,21 @@ export default function HabitTrackerSheet({
             stroke={paletteTheme.bannerInk}
             strokeWidth="1.2"
           />
+          {state.year && (
+            <text
+              x={SHEET_W - 14}
+              y="39"
+              textAnchor="end"
+              fontSize="11.5"
+              fontWeight="700"
+              letterSpacing="0.06em"
+              fill={paletteTheme.bannerInk}
+              opacity="0.72"
+              className="pointer-events-none select-none"
+            >
+              {state.year}
+            </text>
+          )}
 
           {/* Month Editable Text */}
           {!(activeEdit?.kind === 'month') && (
@@ -813,29 +874,56 @@ export default function HabitTrackerSheet({
             // Angle from 12 o'clock clockwise (0°..270°)
             const clockAngle = midAngle + 90;
             const textRotation = clockAngle > 130 ? clockAngle - 180 : clockAngle;
+            const isTodayCol = todayDayNum === dayNum;
+            const dotPos = isTodayCol
+              ? polarToCartesian(CX, CY, R_HEADER + 5.5, midAngle)
+              : null;
 
             return (
               <g key={`day-header-${dayNum}`}>
+                <title>
+                  {isTodayCol
+                    ? `Today · ${formatSheetDayLabel(state, dayNum, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      }, todayDate)}`
+                    : formatSheetDayLabel(state, dayNum, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      }, todayDate)}
+                </title>
                 <path
                   d={pathD}
-                  fill={paletteTheme.wheelRing}
+                  fill={isTodayCol ? paletteTheme.tealBanner : paletteTheme.wheelRing}
                   stroke={activeDesk.gridStroke}
-                  strokeWidth="0.75"
+                  strokeWidth={isTodayCol ? '1.2' : '0.75'}
                 />
                 <text
                   x={pos.x}
                   y={pos.y}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize="11.5"
+                  fontSize={isTodayCol ? '12' : '11.5'}
                   fontFamily="'Inter', sans-serif"
-                  fontWeight="600"
-                  fill={paletteTheme.bannerInk}
+                  fontWeight={isTodayCol ? '800' : '600'}
+                  fill={isTodayCol ? '#ffffff' : paletteTheme.bannerInk}
                   transform={`rotate(${textRotation}, ${pos.x}, ${pos.y})`}
                   className="pointer-events-none select-none"
                 >
                   {dayNum}
                 </text>
+                {isTodayCol && dotPos && (
+                  <circle
+                    cx={dotPos.x}
+                    cy={dotPos.y}
+                    r="2.6"
+                    fill={paletteTheme.tealBanner}
+                    className="pointer-events-none"
+                  />
+                )}
               </g>
             );
           })}
@@ -957,6 +1045,22 @@ export default function HabitTrackerSheet({
             );
           })}
 
+          {/* Today's Radial Highlight Outline across all 10 tracks */}
+          {todayDayNum !== null && (() => {
+            const startA = -90 + (todayDayNum - 1) * DEG_PER_DAY;
+            const endA = -90 + todayDayNum * DEG_PER_DAY;
+            const todaySectorPath = describeSector(CX, CY, R_IN, R_HEADER, startA, endA);
+            return (
+              <path
+                d={todaySectorPath}
+                fill="none"
+                stroke={paletteTheme.tealBanner}
+                strokeWidth="2.1"
+                className="pointer-events-none"
+              />
+            );
+          })()}
+
           {/* Crisp 9 o'clock end radial line */}
           <line
             x1={innerEndPt.x}
@@ -1032,6 +1136,10 @@ export default function HabitTrackerSheet({
             const activeMood = MOOD_OPTIONS.find((m) => m.id === activeMoodId);
             const loggedMoodCount = Object.keys(state.moods || {}).length;
             const hasDayNote = Boolean(state.dailyNotes?.[moodDay]?.trim());
+            const isTodayMedallion = todayDayNum === moodDay;
+            const eyebrowText = isTodayMedallion
+              ? `TODAY · DAY ${moodDay}${hasDayNote ? ' · 📝' : ''}`
+              : `DAY ${moodDay}${hasDayNote ? ' · 📝' : ' MOOD'}`;
             return (
               <g
                 id="center-mood-medallion"
@@ -1063,10 +1171,10 @@ export default function HabitTrackerSheet({
                   fontSize="9.5"
                   fontWeight="700"
                   letterSpacing="0.08em"
-                  fill={activeDesk.mutedText}
+                  fill={isTodayMedallion ? paletteTheme.tealBanner : activeDesk.mutedText}
                   className="pointer-events-none select-none"
                 >
-                  {`DAY ${moodDay}${hasDayNote ? ' · 📝' : ' MOOD'}`}
+                  {eyebrowText}
                 </text>
                 <text
                   x={CX}
@@ -1534,7 +1642,11 @@ export default function HabitTrackerSheet({
             >
               ‹
             </button>
-            <span className="sheet-mood-day">Day {moodDay} Mood</span>
+            <span className="sheet-mood-day">
+              Day {moodDay}
+              {todayDayNum === moodDay ? ' (Today)' : ''} ·{' '}
+              {formatSheetDayLabel(state, moodDay, { month: 'short', day: 'numeric' }, todayDate)}
+            </span>
             <button
               onClick={() => setMoodDay((d) => Math.min(TOTAL_DAYS, d + 1))}
               disabled={moodDay >= TOTAL_DAYS}

@@ -10,6 +10,12 @@ import {
 } from 'lucide-react';
 import { getCheckStatus } from '../utils/habitStatus';
 import { MOOD_OPTIONS, getPalette, getDisplayInkColor, getFontSpec } from '../utils/themes';
+import {
+  isSheetCurrentMonth,
+  getEffectiveDayForSheet,
+  getTodayParts,
+  formatSheetDayLabel,
+} from '../utils/dateTime';
 
 const REFLECTION_PROMPTS = [
   'What went well today?',
@@ -28,10 +34,17 @@ export default function DailyJournalModal({
   fontStyle = 'handwriting',
   deskTheme = 'light',
   colorPalette = 'classic',
+  todayDate = new Date(),
 }) {
   const totalDays = state.monthType || 31;
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), totalDays)
+    : null;
+  const todayInfo = getTodayParts(todayDate);
+
   const [selectedDay, setSelectedDay] = useState(() =>
-    Math.min(Math.max(1, initialDay || 1), totalDays)
+    Math.min(Math.max(1, initialDay || getEffectiveDayForSheet(state, todayDate)), totalDays)
   );
   const stripRef = useRef(null);
 
@@ -131,11 +144,21 @@ export default function DailyJournalModal({
                 {state.month || 'Monthly'} Daily Journal
               </h2>
               <p className="archive-subtitle">
-                Capture daily reflections, wins, and mood check-ins
+                Today: {todayInfo.shortDateLabel}, {todayInfo.year} · {todayInfo.timeShort}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {todayDayNum && selectedDay !== todayDayNum && (
+              <button
+                type="button"
+                onClick={() => setSelectedDay(todayDayNum)}
+                className="dt-jump-today-btn"
+                style={{ color: accentColor, borderColor: `${accentColor}55` }}
+              >
+                Today (Day {todayDayNum})
+              </button>
+            )}
             <span className="archive-count-pill">
               {writtenEntries.length} {writtenEntries.length === 1 ? 'Entry' : 'Entries'}
             </span>
@@ -164,7 +187,14 @@ export default function DailyJournalModal({
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <span className="font-serif italic journal-day-heading">
-                  Day {selectedDay} · {state.month || 'Month'} {state.year || ''}
+                  Day {selectedDay}
+                  {todayDayNum === selectedDay ? ' (Today)' : ''} ·{' '}
+                  {formatSheetDayLabel(
+                    state,
+                    selectedDay,
+                    { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' },
+                    todayDate
+                  )}
                 </span>
                 <button
                   type="button"
@@ -188,6 +218,7 @@ export default function DailyJournalModal({
               {Array.from({ length: totalDays }, (_, i) => {
                 const d = i + 1;
                 const isActive = d === selectedDay;
+                const isTodayPill = d === todayDayNum;
                 const hasNote = Boolean(state.dailyNotes?.[d]?.trim());
                 const hasMood = Boolean(state.moods?.[d]);
                 return (
@@ -196,12 +227,22 @@ export default function DailyJournalModal({
                     data-jday={d}
                     type="button"
                     onClick={() => setSelectedDay(d)}
+                    title={
+                      formatSheetDayLabel(
+                        state,
+                        d,
+                        { weekday: 'short', month: 'short', day: 'numeric' },
+                        todayDate
+                      ) + (isTodayPill ? ' (Today)' : '')
+                    }
                     className={`mob-day-pill ${isActive ? 'is-active' : ''} ${
-                      hasNote ? 'has-checks' : hasMood ? 'has-missed' : ''
-                    }`}
+                      isTodayPill ? 'is-today-pill' : ''
+                    } ${hasNote ? 'has-checks' : hasMood ? 'has-missed' : ''}`}
                     style={
                       isActive
                         ? { backgroundColor: accentColor, borderColor: accentColor }
+                        : isTodayPill
+                        ? { borderColor: accentColor }
                         : undefined
                     }
                   >
@@ -312,7 +353,16 @@ export default function DailyJournalModal({
                   }
                 >
                   <div className="journal-entry-head">
-                    <span className="journal-entry-day">Day {entry.day}</span>
+                    <span className="journal-entry-day">
+                      Day {entry.day}
+                      {todayDayNum === entry.day ? ' (Today)' : ''} ·{' '}
+                      {formatSheetDayLabel(
+                        state,
+                        entry.day,
+                        { weekday: 'short', month: 'short', day: 'numeric' },
+                        todayDate
+                      )}
+                    </span>
                     {entry.mood && (
                       <span className="journal-entry-mood">
                         {entry.mood.emoji} {entry.mood.label}

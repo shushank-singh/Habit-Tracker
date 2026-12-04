@@ -11,6 +11,12 @@ import {
 } from 'lucide-react';
 import { getPalette } from '../utils/themes';
 import {
+  useLiveClock,
+  getTodayParts,
+  getNextReminderInfo,
+  formatTime24To12,
+} from '../utils/dateTime';
+import {
   isIOSDevice,
   isStandalonePWA,
   showHabitNotification,
@@ -25,14 +31,19 @@ export default function RemindersModal({
   canInstall,
   onInstallApp,
   colorPalette = 'classic',
+  todayDate = new Date(),
   onNotify,
 }) {
   const [permState, setPermState] = useState(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
+  const liveNow = useLiveClock(1000);
 
   if (!isOpen) return null;
 
+  const activeNow = liveNow || todayDate;
+  const todayInfo = getTodayParts(activeNow);
+  const reminderInfo = getNextReminderInfo(reminders.time, reminders.lastSentDate, activeNow);
   const activePalette = getPalette(colorPalette);
   const accentColor = activePalette.themeColors.tealBanner;
   const standalone = isStandalonePWA();
@@ -236,9 +247,16 @@ export default function RemindersModal({
             </div>
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="vibes-hint">
-                Fires once per day at {reminders.time} while app/tab is open.
-              </span>
+              <div className="vibes-hint" style={{ lineHeight: 1.45 }}>
+                <div>
+                  Live clock: <strong>{todayInfo.shortDateLabel} · {todayInfo.timeWithSeconds}</strong>
+                </div>
+                <div>
+                  {reminders.enabled
+                    ? reminderInfo.statusLabel
+                    : `Daily alert at ${formatTime24To12(reminders.time)} while app/tab is open.`}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleTestNotification}

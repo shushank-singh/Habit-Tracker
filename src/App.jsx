@@ -13,10 +13,18 @@ import RemindersModal from './components/RemindersModal';
 import TasksDrawer from './components/TasksDrawer';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
+import { getCheckStatus } from './utils/habitStatus';
 import { evaluateMilestoneBadges } from './utils/gamification';
 import { playCelebrationSound } from './utils/audio';
 import { getPalette } from './utils/themes';
 import { loadLocalTasks, saveLocalTasks } from './utils/tasks';
+import {
+  useLiveClock,
+  getTodayParts,
+  isSheetCurrentMonth,
+  getEffectiveDayForSheet,
+  formatSheetDayLabel,
+} from './utils/dateTime';
 import {
   loadReminderSettings,
   saveReminderSettings,
@@ -37,8 +45,13 @@ import {
 } from './utils/backup';
 
 export default function App() {
+  const todayDate = useLiveClock(15000);
+  const todayInfo = getTodayParts(todayDate);
+
   const [archive, setArchive] = useState(() => loadArchiveStore(SAMPLE_INITIAL_STATE));
   const state = archive.sheets[archive.activeKey] || SAMPLE_INITIAL_STATE;
+  const isCurrentMonthSheet = isSheetCurrentMonth(state, todayDate);
+  const effectiveTodayDay = getEffectiveDayForSheet(state, todayDate);
 
   const [prefs, setPrefs] = useState(() => {
     const defaults = {
@@ -260,10 +273,11 @@ export default function App() {
     return false;
   };
 
-  const handleOpenJournal = useCallback((day = 1) => {
-    setJournalInitialDay(day);
+  const handleOpenJournal = useCallback((day) => {
+    const fallbackDay = getEffectiveDayForSheet(state, todayDate);
+    setJournalInitialDay(typeof day === 'number' ? day : fallbackDay);
     setIsJournalOpen(true);
-  }, []);
+  }, [state, todayDate]);
 
   const handleTimerStatusChange = useCallback((info) => {
     if (info?.requestOpen) {
@@ -334,6 +348,17 @@ export default function App() {
             sheets: nextSheets,
           };
         }),
+    });
+  };
+
+  const handleJumpToToday = () => {
+    const freshNow = new Date();
+    const info = getTodayParts(freshNow);
+    handleCreateOrOpenMonth({
+      monthName: info.monthName,
+      year: info.year,
+      monthType: info.daysInMonth,
+      carryOver: true,
     });
   };
 
@@ -437,7 +462,10 @@ export default function App() {
         archiveCount={Object.keys(archive.sheets || {}).length}
         onOpenArchive={() => setIsArchiveOpen(true)}
         onSwitchMonth={handleCreateOrOpenMonth}
-        onOpenJournal={() => handleOpenJournal(Math.min(new Date().getDate(), state.monthType || 31))}
+        onJumpToToday={handleJumpToToday}
+        todayDate={todayDate}
+        isCurrentMonthSheet={isCurrentMonthSheet}
+        onOpenJournal={() => handleOpenJournal(effectiveTodayDay)}
         journalCount={Object.values(state.dailyNotes || {}).filter((t) => t?.trim()).length}
         isFocusOpen={isFocusOpen}
         onToggleFocus={() => setIsFocusOpen((o) => !o)}
@@ -477,6 +505,7 @@ export default function App() {
               soundEnabled={prefs.soundEnabled}
               deskTheme={prefs.deskTheme || 'light'}
               colorPalette={prefs.colorPalette || 'classic'}
+              todayDate={todayDate}
               svgRef={svgRef}
               onCellHover={setHoveredCell}
               onNotify={showToast}
@@ -485,7 +514,7 @@ export default function App() {
           </div>
         </div>
 
-        {/* Bottom-Left Live Cell Readout / Subtle Hint (Desktop >= 768px) */}
+        {/* Bottom-Left Live Cell Readout / Subtle Today Readout (Desktop >= 768px) */}
         <div className="no-print floating-status-pill">
           {hoveredCell ? (
             <>
@@ -494,7 +523,10 @@ export default function App() {
                 style={{ backgroundColor: hoveredCell.color }}
               />
               <span className="status-text">
-                <strong>Day {hoveredCell.day}</strong> · {hoveredCell.habitName}
+                <strong>
+                  Day {hoveredCell.day} ({formatSheetDayLabel(state, hoveredCell.day, { weekday: 'short', month: 'short', day: 'numeric' }, todayDate)})
+                </strong>{' '}
+                · {hoveredCell.habitName}
                 {hoveredCell.status === 'done' && (
                   <span style={{ color: '#054a29', fontWeight: 700 }}> · Completed ✓</span>
                 )}
@@ -506,11 +538,23 @@ export default function App() {
                 )}
               </span>
             </>
-          ) : (
-            <span className="status-text-muted">
-              Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️ Shield
-            </span>
-          )}
+          ) : (() => {
+            const activeHabits = (state.dailyHabits || []).filter((h) => h.name?.trim());
+            const todayDoneCount = isCurrentMonthSheet
+              ? activeHabits.filter(
+                  (h, idx) => getCheckStatus(state.checks?.[`${state.dailyHabits.indexOf(h)}-${effectiveTodayDay}`]) === 'done'
+                ).length
+              : 0;
+            return (
+              <span className="status-text-muted">
+                <strong>{todayInfo.shortDateLabel}</strong>
+                {isCurrentMonthSheet && activeHabits.length > 0
+                  ? ` · ${todayDoneCount}/${activeHabits.length} today ✓`
+                  : ''}
+                {' · Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️'}
+              </span>
+            );
+          })()}
         </div>
 
         {/* Bottom-Right Frosted Zoom Dock */}
@@ -600,6 +644,7 @@ export default function App() {
         onClose={() => setIsStatsOpen(false)}
         state={state}
         archive={archive}
+        todayDate={todayDate}
         onSelectMonthKey={handleSelectMonthKey}
         onOpenStory={() => {
           setIsStatsOpen(false);
@@ -631,6 +676,7 @@ export default function App() {
         canInstall={Boolean(installPromptEvent)}
         onInstallApp={handleInstallApp}
         colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
         onNotify={showToast}
       />
 
@@ -644,6 +690,7 @@ export default function App() {
         setTasks={setTasks}
         soundEnabled={prefs.soundEnabled}
         colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
         onStartFocusForTask={(task, day) => {
           setIsTasksOpen(false);
           setActiveFocusTask({
@@ -664,6 +711,7 @@ export default function App() {
         onClose={() => setIsArchiveOpen(false)}
         archive={archive}
         colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
         onSelectMonthKey={handleSelectMonthKey}
         onCreateOrOpenMonth={handleCreateOrOpenMonth}
         onDeleteMonthKey={handleDeleteMonthKey}
@@ -682,6 +730,7 @@ export default function App() {
         fontStyle={prefs.fontStyle}
         deskTheme={prefs.deskTheme || 'light'}
         colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
       />
 
       {/* Built-in Pomodoro / Focus Timer Widget */}
@@ -692,6 +741,7 @@ export default function App() {
         setState={setState}
         soundEnabled={prefs.soundEnabled}
         colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
         activeFocusTask={activeFocusTask}
         onClearFocusTask={() => setActiveFocusTask(null)}
         onCompleteFocusTask={(taskId) => {

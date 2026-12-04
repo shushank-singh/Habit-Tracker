@@ -19,19 +19,23 @@ import {
   parseMonthIndex,
 } from '../utils/archive';
 import { getPalette } from '../utils/themes';
+import { formatRelativeTimestamp, getTodayParts } from '../utils/dateTime';
 
 export default function MonthArchiveModal({
   isOpen,
   onClose,
   archive,
   colorPalette = 'classic',
+  todayDate = new Date(),
   onSelectMonthKey,
   onCreateOrOpenMonth,
   onDeleteMonthKey,
   onExportBackup,
   onRestoreBackup,
 }) {
-  const currentYear = new Date().getFullYear();
+  const currentYear = todayDate.getFullYear();
+  const currentCalendarKey = makeArchiveKey(todayDate.getFullYear(), todayDate.getMonth());
+  const todayInfo = getTodayParts(todayDate);
   const activeSheet = archive?.sheets?.[archive?.activeKey];
 
   const [newMonth, setNewMonth] = useState(() => {
@@ -97,7 +101,7 @@ export default function MonthArchiveModal({
                 Multi-Month Archive
               </h2>
               <p className="archive-subtitle">
-                Switch months, preserve past sheets, or start a fresh month
+                Today: {todayInfo.shortDateLabel}, {todayInfo.year} · Preserve past sheets or start fresh
               </p>
             </div>
           </div>
@@ -195,6 +199,7 @@ export default function MonthArchiveModal({
           <div className="archive-grid">
             {entries.map(({ key, sheet, summary }) => {
               const isActive = key === archive.activeKey;
+              const isRealCurrentMonth = key === currentCalendarKey;
               return (
                 <div
                   key={`arch-card-${key}`}
@@ -207,7 +212,7 @@ export default function MonthArchiveModal({
                 >
                   <div className="archive-card-top">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-serif italic archive-card-month">
                           {sheet.month || 'Custom'} {sheet.year || ''}
                         </span>
@@ -221,6 +226,11 @@ export default function MonthArchiveModal({
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             <span>Active</span>
+                          </span>
+                        )}
+                        {isRealCurrentMonth && (
+                          <span className="archive-current-pill">
+                            This Month
                           </span>
                         )}
                       </div>
@@ -275,9 +285,11 @@ export default function MonthArchiveModal({
                       <Sparkles className="w-3 h-3 inline mr-1" style={{ color: accentColor }} />
                       {summary.totalDone}/{summary.totalPossible || 0} checks
                     </span>
-                    {summary.moodCount > 0 && (
+                    {sheet.updatedAt ? (
+                      <span>{formatRelativeTimestamp(sheet.updatedAt, todayDate)}</span>
+                    ) : summary.moodCount > 0 ? (
                       <span>{summary.moodCount} moods logged</span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               );

@@ -36,7 +36,54 @@ import {
   getDeskTheme,
   getPalette,
 } from '../utils/themes';
-import { SAMPLE_INITIAL_STATE, BLANK_INITIAL_STATE } from './HabitTrackerSheet';
+import {
+  SAMPLE_INITIAL_STATE,
+  BLANK_INITIAL_STATE,
+  buildSampleInitialState,
+} from './HabitTrackerSheet';
+import {
+  getEffectiveDayForSheet,
+  getTodayParts,
+  formatSheetDayLabel,
+} from '../utils/dateTime';
+
+function LiveClockPill({ isCurrentMonthSheet, onJumpToToday, onOpenTasks, accentColor }) {
+  const [clockNow, setClockNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const sync = () => setClockNow(new Date());
+    const id = setInterval(sync, 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
+  const info = getTodayParts(clockNow);
+
+  return (
+    <button
+      type="button"
+      onClick={() => (isCurrentMonthSheet ? onOpenTasks?.() : onJumpToToday?.())}
+      className={`tb-clock-pill ${!isCurrentMonthSheet ? 'is-off-month' : ''}`}
+      style={!isCurrentMonthSheet ? { borderColor: `${accentColor}66`, color: accentColor } : undefined}
+      title={
+        isCurrentMonthSheet
+          ? `${info.fullDateLabel} · ${info.timeWithSeconds} (Click for My Day Tasks)`
+          : `${info.fullDateLabel} · ${info.timeWithSeconds} (Click to jump to ${info.monthName} ${info.year})`
+      }
+    >
+      <span className="tb-clock-dot" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+      <span className="tb-clock-date">{info.shortDateLabel}</span>
+      <span aria-hidden="true">·</span>
+      <span className="tb-clock-time">{info.timeShort}</span>
+    </button>
+  );
+}
 
 const MONTHS = [
   { name: 'January', days: 31 },
@@ -69,6 +116,9 @@ export default function Toolbar({
   archiveCount = 1,
   onOpenArchive,
   onSwitchMonth,
+  onJumpToToday,
+  todayDate = new Date(),
+  isCurrentMonthSheet = true,
   onOpenJournal,
   journalCount = 0,
   isFocusOpen = false,
@@ -91,12 +141,20 @@ export default function Toolbar({
   setIsMobileMenuOpen,
 }) {
   const [isVibesOpen, setIsVibesOpen] = useState(false);
-  const [vibeDay, setVibeDay] = useState(1);
+  const [vibeDay, setVibeDay] = useState(() => getEffectiveDayForSheet(state, todayDate));
   const vibesWrapRef = useRef(null);
   const backupFileRef = useRef(null);
 
   const activePalette = getPalette(colorPalette);
   const activeDesk = getDeskTheme(deskTheme);
+  const todayInfo = getTodayParts(todayDate);
+  const todayDayNum = isCurrentMonthSheet
+    ? Math.min(Math.max(1, todayDate.getDate()), state.monthType || 31)
+    : null;
+
+  useEffect(() => {
+    setVibeDay(getEffectiveDayForSheet(state, todayDate));
+  }, [state.month, state.year, state.monthType, todayDayNum]);
 
   useEffect(() => {
     if (!isVibesOpen) return;
@@ -186,13 +244,11 @@ export default function Toolbar({
 
   const loadSample = () => {
     const prevState = state;
-    setState({
-      ...SAMPLE_INITIAL_STATE,
-      year: state.year || SAMPLE_INITIAL_STATE.year,
-    });
+    const sampleForNow = buildSampleInitialState(new Date());
+    setState(sampleForNow);
     setIsMobileMenuOpen?.(false);
     onNotify?.({
-      text: 'Sample habits loaded',
+      text: `Sample habits loaded for ${sampleForNow.month} ${sampleForNow.year}`,
       undo: () => setState(prevState),
     });
   };
@@ -452,6 +508,27 @@ export default function Toolbar({
             <span className="tb-badge-a4">
               A4 · {completionPct}%
             </span>
+            <LiveClockPill
+              isCurrentMonthSheet={isCurrentMonthSheet}
+              onJumpToToday={onJumpToToday}
+              onOpenTasks={onOpenTasks}
+              accentColor={activePalette.themeColors.tealBanner}
+            />
+            {!isCurrentMonthSheet && onJumpToToday && (
+              <button
+                type="button"
+                onClick={onJumpToToday}
+                className="tb-today-jump-btn"
+                style={{
+                  color: activePalette.themeColors.tealBanner,
+                  borderColor: `${activePalette.themeColors.tealBanner}55`,
+                  backgroundColor: `${activePalette.themeColors.tealBanner}12`,
+                }}
+                title={`Return to ${todayInfo.monthName} ${todayInfo.year}`}
+              >
+                Today
+              </button>
+            )}
           </div>
 
           {/* Desktop center controls (>= 1024px) */}
@@ -697,7 +774,9 @@ export default function Toolbar({
             <span aria-hidden="true">📊</span>
             <span>Stats</span>
           </button>
-          <span className="tb-mobile-pct">{completionPct}% done</span>
+          <span className="tb-mobile-pct">
+            {todayInfo.shortDateLabel} · {completionPct}%
+          </span>
         </div>
 
         {/* Shared Vibes Popover (Works on Desktop, Tablet & Mobile) */}
@@ -724,11 +803,15 @@ export default function Toolbar({
                   className="vibes-day-select"
                   aria-label="Select day for mood"
                 >
-                  {Array.from({ length: totalDays }, (_, i) => (
-                    <option key={`vday-${i + 1}`} value={i + 1}>
-                      Day {i + 1}
-                    </option>
-                  ))}
+                  {Array.from({ length: totalDays }, (_, i) => {
+                    const d = i + 1;
+                    const dayStr = formatSheetDayLabel(state, d, { weekday: 'short', month: 'short', day: 'numeric' }, todayDate);
+                    return (
+                      <option key={`vday-${d}`} value={d}>
+                        Day {d}{todayDayNum === d ? ' (Today)' : ''} · {dayStr}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div className="vibes-mood-grid">
