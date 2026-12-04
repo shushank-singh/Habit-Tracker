@@ -1,0 +1,606 @@
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  Check,
+  Star,
+  Plus,
+  Trash2,
+  Download,
+  ListTodo,
+  Sparkles,
+  CheckCircle2,
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+import { getCheckStatus } from '../utils/habitStatus';
+import { getPalette } from '../utils/themes';
+import { playPenTickSound, playCelebrationSound } from '../utils/audio';
+import { exportTasksToCSV } from '../utils/tasks';
+
+const FILTERS = [
+  { id: 'myday', label: 'My Day', icon: '☀️' },
+  { id: 'important', label: 'Important', icon: '⭐' },
+  { id: 'all', label: 'All', icon: '📋' },
+  { id: 'completed', label: 'Done', icon: '✅' },
+];
+
+export default function TasksDrawer({
+  isOpen,
+  onClose,
+  state,
+  setState,
+  tasks,
+  setTasks,
+  soundEnabled = true,
+  colorPalette = 'classic',
+  onStartFocusForTask,
+  onNotify,
+}) {
+  const totalDays = state?.monthType || 31;
+  const [selectedDay, setSelectedDay] = useState(() =>
+    Math.min(new Date().getDate(), totalDays)
+  );
+  const [filter, setFilter] = useState('myday');
+  const [autoTickHabit, setAutoTickHabit] = useState(true);
+  const [newTitle, setNewTitle] = useState('');
+  const [newHabitIdx, setNewHabitIdx] = useState('0');
+  const [isImportant, setIsImportant] = useState(false);
+  const [inlineDrafts, setInlineDrafts] = useState({});
+
+  useEffect(() => {
+    if (selectedDay > totalDays) setSelectedDay(totalDays);
+  }, [totalDays, selectedDay]);
+
+  const namedHabits = (state?.dailyHabits || [])
+    .map((h, idx) => (h.name?.trim() ? { idx, num: h.num || `${idx + 1}`, name: h.name.trim() } : null))
+    .filter(Boolean);
+
+  useEffect(() => {
+    if (
+      newHabitIdx !== 'general' &&
+      namedHabits.length > 0 &&
+      !namedHabits.some((h) => String(h.idx) === String(newHabitIdx))
+    ) {
+      setNewHabitIdx(String(namedHabits[0].idx));
+    }
+  }, [namedHabits, newHabitIdx]);
+
+  if (!isOpen) return null;
+
+  const activePalette = getPalette(colorPalette);
+  const accentColor = activePalette.themeColors.tealBanner;
+  const numberBoxColors = activePalette.numberBoxColors;
+  const trackColors = activePalette.trackColors;
+
+  const safeTasks = tasks || [];
+  const myDayTasks = safeTasks.filter((t) => t.myDay);
+  const myDayDone = myDayTasks.filter((t) => t.completed).length;
+  const momentumPct =
+    myDayTasks.length > 0 ? Math.round((myDayDone / myDayTasks.length) * 100) : 0;
+
+  const counts = {
+    myday: safeTasks.filter((t) => t.myDay && !t.completed).length,
+    important: safeTasks.filter((t) => t.important && !t.completed).length,
+    all: safeTasks.filter((t) => !t.completed).length,
+    completed: safeTasks.filter((t) => t.completed).length,
+  };
+
+  const matchesFilter = (t) => {
+    if (filter === 'myday') return t.myDay;
+    if (filter === 'important') return t.important;
+    if (filter === 'completed') return t.completed;
+    return true;
+  };
+
+  const addTask = ({ title, habitIdx, important = false }) => {
+    const clean = title.trim();
+    if (!clean) return;
+    const item = {
+      id: `tsk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: clean,
+      habitIdx: habitIdx === 'general' || habitIdx === null ? null : Number(habitIdx),
+      completed: false,
+      important,
+      myDay: true,
+      dueDate: '',
+      createdAt: new Date().toISOString(),
+    };
+    setTasks([item, ...safeTasks]);
+    playPenTickSound(soundEnabled);
+  };
+
+  const handleTopAdd = (e) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    addTask({
+      title: newTitle,
+      habitIdx: namedHabits.length > 0 ? newHabitIdx : 'general',
+      important: isImportant,
+    });
+    setNewTitle('');
+    setIsImportant(false);
+  };
+
+  const handleInlineAdd = (e, habitIdx) => {
+    e.preventDefault();
+    const draft = inlineDrafts[habitIdx] || '';
+    if (!draft.trim()) return;
+    addTask({ title: draft, habitIdx });
+    setInlineDrafts((prev) => ({ ...prev, [habitIdx]: '' }));
+  };
+
+  const markHabitDoneOnWheel = (habitIdx, done = true) => {
+    const key = `${habitIdx}-${selectedDay}`;
+    const prevVal = state?.checks?.[key];
+    if (done && getCheckStatus(prevVal) === 'done') return;
+
+    const nextChecks = { ...(state?.checks || {}), [key]: done ? 'done' : false };
+    setState({ ...state, checks: nextChecks });
+
+    if (done) {
+      playCelebrationSound(soundEnabled);
+      confetti({
+        particleCount: 32,
+        spread: 50,
+        origin: { y: 0.7 },
+        colors: numberBoxColors.slice(0, 5),
+      });
+      const hName = state?.dailyHabits?.[habitIdx]?.name || `Habit ${habitIdx + 1}`;
+      onNotify?.({
+        text: `All sub-tasks done! Marked "${hName}" ✓ for Day ${selectedDay}`,
+        undo: () =>
+          setState((curr) => ({
+            ...curr,
+            checks: { ...(curr?.checks || {}), [key]: prevVal ?? false },
+          })),
+      });
+    }
+  };
+
+  const toggleComplete = (task) => {
+    const nextDone = !task.completed;
+    const nextTasks = safeTasks.map((t) =>
+      t.id === task.id ? { ...t, completed: nextDone } : t
+    );
+    setTasks(nextTasks);
+    playPenTickSound(soundEnabled);
+
+    // If autoTickHabit is ON and this task belongs to a named habit, check if all My Day sub-tasks for that habit are now done
+    if (
+      autoTickHabit &&
+      nextDone &&
+      typeof task.habitIdx === 'number' &&
+      state?.dailyHabits?.[task.habitIdx]?.name?.trim()
+    ) {
+      const habitMyDay = nextTasks.filter(
+        (t) => t.habitIdx === task.habitIdx && t.myDay
+      );
+      if (habitMyDay.length > 0 && habitMyDay.every((t) => t.completed)) {
+        markHabitDoneOnWheel(task.habitIdx, true);
+      }
+    }
+  };
+
+  const toggleImportant = (id) => {
+    setTasks(
+      safeTasks.map((t) => (t.id === id ? { ...t, important: !t.important } : t))
+    );
+  };
+
+  const deleteTask = (id) => {
+    const removed = safeTasks.find((t) => t.id === id);
+    setTasks(safeTasks.filter((t) => t.id !== id));
+    if (removed) {
+      onNotify?.({
+        text: `Removed "${removed.title}"`,
+        undo: () => setTasks((curr) => [removed, ...(curr || [])]),
+      });
+    }
+  };
+
+  const toggleHabitOnWheel = (habitIdx) => {
+    const key = `${habitIdx}-${selectedDay}`;
+    const isDone = getCheckStatus(state?.checks?.[key]) === 'done';
+    setState({
+      ...state,
+      checks: { ...(state?.checks || {}), [key]: isDone ? false : 'done' },
+    });
+    playPenTickSound(soundEnabled);
+  };
+
+  const generalTasks = safeTasks.filter(
+    (t) => (t.habitIdx === null || !state?.dailyHabits?.[t.habitIdx]?.name?.trim()) && matchesFilter(t)
+  );
+
+  return (
+    <div className="no-print stats-backdrop" onClick={onClose}>
+      <div
+        className="stats-drawer stats-drawer-wide animate-slide-left"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="stats-header">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="stats-header-icon"
+              style={{ backgroundColor: `${accentColor}1c` }}
+            >
+              <ListTodo className="w-4 h-4" style={{ color: accentColor }} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="stats-title font-serif italic">
+                My Day & Habit Sub-Tasks
+              </h2>
+              <p className="azur-subtitle">
+                Auto-synced with your {namedHabits.length} Daily Habits · 100% Offline
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              value={selectedDay}
+              onChange={(e) => setSelectedDay(Number(e.target.value))}
+              className="vibes-day-select"
+              aria-label="Target Day on Habit Wheel"
+              title="Day to sync habit checkmarks"
+            >
+              {Array.from({ length: totalDays }, (_, i) => (
+                <option key={`tday-${i + 1}`} value={i + 1}>
+                  Day {i + 1}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={onClose}
+              className="stats-close-btn"
+              aria-label="Close My Day Tasks"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="stats-body">
+          {/* Daily Momentum Bar */}
+          <div className="azur-momentum-card" style={{ borderColor: `${accentColor}38` }}>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div>
+                <div className="azur-momentum-eyebrow">DAILY MOMENTUM · DAY {selectedDay}</div>
+                <div className="azur-momentum-title">
+                  {myDayTasks.length === 0
+                    ? 'Add study topics or tasks under any habit below'
+                    : `${myDayDone} of ${myDayTasks.length} My Day sub-tasks done`}
+                </div>
+              </div>
+              <span
+                className="azur-momentum-pill"
+                style={{ color: accentColor, backgroundColor: `${accentColor}1a` }}
+              >
+                {momentumPct}% Done
+              </span>
+            </div>
+            <div className="azur-momentum-track">
+              <div
+                className="azur-momentum-fill"
+                style={{
+                  width: `${momentumPct}%`,
+                  background: `linear-gradient(90deg, ${accentColor} 0%, ${activePalette.themeColors.goldBanner} 100%)`,
+                }}
+              />
+            </div>
+            <label className="focus-autotick-label" style={{ marginTop: 8 }}>
+              <input
+                type="checkbox"
+                checked={autoTickHabit}
+                onChange={(e) => setAutoTickHabit(e.target.checked)}
+              />
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: accentColor }} />
+              <span>Auto-tick Habit ✓ on Day {selectedDay} when all its sub-tasks finish</span>
+            </label>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="azur-filters-row">
+            {FILTERS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className={`azur-filter-pill ${filter === f.id ? 'is-active' : ''}`}
+                style={
+                  filter === f.id
+                    ? { backgroundColor: accentColor, borderColor: accentColor }
+                    : undefined
+                }
+              >
+                <span>{f.icon}</span>
+                <span>{f.label}</span>
+                <span className="azur-filter-cnt">{counts[f.id]}</span>
+              </button>
+            ))}
+          </div>
+
+          {/* Quick-Add Bar with Habit Picker */}
+          <form onSubmit={handleTopAdd} className="azur-add-card">
+            <div className="azur-add-row">
+              <Plus className="w-4 h-4 shrink-0" style={{ color: accentColor }} />
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Add a specific topic or task (e.g. OS Unit 3, 2 DSA problems)..."
+                className="azur-add-input"
+              />
+              <button
+                type="submit"
+                className="azur-add-btn"
+                style={{ backgroundColor: accentColor }}
+              >
+                Add
+              </button>
+            </div>
+            <div className="azur-meta-chips">
+              <select
+                value={namedHabits.length > 0 ? newHabitIdx : 'general'}
+                onChange={(e) => setNewHabitIdx(e.target.value)}
+                className="azur-small-input"
+                aria-label="Assign to habit"
+              >
+                {namedHabits.map((h) => (
+                  <option key={`hopt-${h.idx}`} value={String(h.idx)}>
+                    #{h.num} {h.name}
+                  </option>
+                ))}
+                <option value="general">📌 General Task</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => setIsImportant((v) => !v)}
+                className={`azur-meta-chip ${isImportant ? 'is-active' : ''}`}
+                style={
+                  isImportant
+                    ? { borderColor: '#f59e0b', color: '#b45309', backgroundColor: 'rgba(245, 158, 11, 0.12)' }
+                    : undefined
+                }
+              >
+                <Star className="w-3 h-3" fill={isImportant ? '#f59e0b' : 'none'} />
+                <span>Important</span>
+              </button>
+            </div>
+          </form>
+
+          {/* 10 Daily Habits — Automatic Sub-Task Buckets */}
+          {namedHabits.length === 0 ? (
+            <p className="stats-empty" style={{ margin: 0 }}>
+              Name your Daily Habits on the sheet first — they will automatically appear here as task buckets!
+            </p>
+          ) : (
+            <div className="habit-task-groups">
+              {namedHabits.map((h) => {
+                const habitTasks = safeTasks.filter(
+                  (t) => t.habitIdx === h.idx && matchesFilter(t)
+                );
+                const allHabitMyDay = safeTasks.filter(
+                  (t) => t.habitIdx === h.idx && t.myDay
+                );
+                const doneCount = allHabitMyDay.filter((t) => t.completed).length;
+                const wheelDone =
+                  getCheckStatus(state?.checks?.[`${h.idx}-${selectedDay}`]) === 'done';
+
+                return (
+                  <div
+                    key={`htgroup-${h.idx}`}
+                    className="habit-task-card"
+                    style={{ borderLeftColor: numberBoxColors[h.idx] }}
+                  >
+                    {/* Habit Bucket Header */}
+                    <div className="habit-task-head">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="stats-num-badge"
+                          style={{ backgroundColor: numberBoxColors[h.idx] }}
+                        >
+                          {h.num}
+                        </span>
+                        <span className="habit-task-name truncate">{h.name}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {allHabitMyDay.length > 0 && (
+                          <span
+                            className="habit-task-frac"
+                            style={{ backgroundColor: `${trackColors[h.idx]}80` }}
+                          >
+                            {doneCount}/{allHabitMyDay.length}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => toggleHabitOnWheel(h.idx)}
+                          className={`habit-wheel-tick-btn ${wheelDone ? 'is-done' : ''}`}
+                          title={`Toggle Day ${selectedDay} check on Habit Wheel`}
+                        >
+                          {wheelDone ? `✓ Day ${selectedDay}` : `Mark Day ${selectedDay}`}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Sub-tasks under this Habit */}
+                    {habitTasks.length > 0 && (
+                      <div className="habit-subtask-list">
+                        {habitTasks.map((t) => (
+                          <div
+                            key={t.id}
+                            className={`azur-task-item habit-subtask-row ${
+                              t.completed ? 'is-completed' : ''
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleComplete(t)}
+                              className={`azur-check-circle ${t.completed ? 'is-checked' : ''}`}
+                              aria-label={`Mark "${t.title}" as ${
+                                t.completed ? 'incomplete' : 'complete'
+                              }`}
+                            >
+                              {t.completed && (
+                                <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />
+                              )}
+                            </button>
+
+                            <span className="azur-task-title flex-1 min-w-0">{t.title}</span>
+
+                            {!t.completed && onStartFocusForTask && (
+                              <button
+                                type="button"
+                                onClick={() => onStartFocusForTask(t, selectedDay)}
+                                className="azur-mini-focus-btn"
+                                title={`Start Focus Timer on "${t.title}"`}
+                              >
+                                🍅
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => toggleImportant(t.id)}
+                              className={`azur-star-btn ${t.important ? 'is-starred' : ''}`}
+                              aria-label="Toggle Important"
+                            >
+                              <Star
+                                className="w-3.5 h-3.5"
+                                fill={t.important ? '#f59e0b' : 'none'}
+                              />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => deleteTask(t.id)}
+                              className="archive-del-btn"
+                              aria-label="Delete sub-task"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Inline Quick Add right inside this Habit */}
+                    <form
+                      onSubmit={(e) => handleInlineAdd(e, h.idx)}
+                      className="habit-inline-add"
+                    >
+                      <Plus className="w-3.5 h-3.5 shrink-0 text-stone-400" />
+                      <input
+                        type="text"
+                        value={inlineDrafts[h.idx] || ''}
+                        onChange={(e) =>
+                          setInlineDrafts((prev) => ({
+                            ...prev,
+                            [h.idx]: e.target.value,
+                          }))
+                        }
+                        placeholder={`Add task inside "${h.name}"...`}
+                        className="habit-inline-add-input"
+                      />
+                      {(inlineDrafts[h.idx] || '').trim() && (
+                        <button
+                          type="submit"
+                          className="habit-inline-add-btn"
+                          style={{ color: accentColor }}
+                        >
+                          Add
+                        </button>
+                      )}
+                    </form>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* General / Standalone Tasks */}
+          {generalTasks.length > 0 && (
+            <div className="habit-task-card">
+              <div className="habit-task-head">
+                <div className="flex items-center gap-2">
+                  <span>📌</span>
+                  <span className="habit-task-name">General My Day Tasks</span>
+                </div>
+              </div>
+              <div className="habit-subtask-list">
+                {generalTasks.map((t) => (
+                  <div
+                    key={t.id}
+                    className={`azur-task-item habit-subtask-row ${
+                      t.completed ? 'is-completed' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleComplete(t)}
+                      className={`azur-check-circle ${t.completed ? 'is-checked' : ''}`}
+                      aria-label={`Toggle "${t.title}"`}
+                    >
+                      {t.completed && <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />}
+                    </button>
+                    <span className="azur-task-title flex-1 min-w-0">{t.title}</span>
+                    {!t.completed && onStartFocusForTask && (
+                      <button
+                        type="button"
+                        onClick={() => onStartFocusForTask(t, selectedDay)}
+                        className="azur-mini-focus-btn"
+                        title={`Focus on "${t.title}"`}
+                      >
+                        🍅
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => toggleImportant(t.id)}
+                      className={`azur-star-btn ${t.important ? 'is-starred' : ''}`}
+                      aria-label="Toggle Important"
+                    >
+                      <Star className="w-3.5 h-3.5" fill={t.important ? '#f59e0b' : 'none'} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTask(t.id)}
+                      className="archive-del-btn"
+                      aria-label="Delete task"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Offline Backup CSV Export */}
+          {safeTasks.length > 0 && (
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="vibes-hint">
+                <Sparkles className="w-3 h-3 inline mr-1" style={{ color: accentColor }} />
+                Saved locally offline
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  exportTasksToCSV(safeTasks, state?.dailyHabits);
+                  onNotify?.({ text: `Exported ${safeTasks.length} tasks to CSV` });
+                }}
+                className="tb-btn"
+              >
+                <Download className="w-3.5 h-3.5" style={{ color: accentColor }} />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -35,6 +35,9 @@ export default function FocusTimerWidget({
   setState,
   soundEnabled = true,
   colorPalette = 'classic',
+  activeFocusTask = null,
+  onClearFocusTask,
+  onCompleteFocusTask,
   onNotify,
   onTimerStatusChange,
 }) {
@@ -75,6 +78,18 @@ export default function FocusTimerWidget({
   useEffect(() => {
     if (selectedDay > totalDays) setSelectedDay(totalDays);
   }, [totalDays, selectedDay]);
+
+  // Sync linked habit & day when user launches Focus from a My Day sub-task
+  useEffect(() => {
+    if (!activeFocusTask) return;
+    setIsMinimized(false);
+    if (typeof activeFocusTask.habitIdx === 'number') {
+      setSelectedHabitIdx(activeFocusTask.habitIdx);
+    }
+    if (typeof activeFocusTask.day === 'number') {
+      setSelectedDay(Math.min(Math.max(1, activeFocusTask.day), totalDays));
+    }
+  }, [activeFocusTask, totalDays]);
 
   useEffect(() => {
     if (
@@ -139,6 +154,9 @@ export default function FocusTimerWidget({
 
       const currState = latestStateRef.current;
       const targetHabit = currState.dailyHabits?.[selectedHabitIdx];
+      if (autoTick && activeFocusTask?.id) {
+        onCompleteFocusTask?.(activeFocusTask.id);
+      }
       if (autoTick && targetHabit?.name?.trim()) {
         const key = `${selectedHabitIdx}-${selectedDay}`;
         const prevVal = currState.checks?.[key];
@@ -150,7 +168,9 @@ export default function FocusTimerWidget({
           },
         });
         onNotify?.({
-          text: `Focus complete! Marked "${targetHabit.name}" ✓ for Day ${selectedDay}`,
+          text: activeFocusTask
+            ? `Focus complete! Marked "${activeFocusTask.title}" & "${targetHabit.name}" ✓`
+            : `Focus complete! Marked "${targetHabit.name}" ✓ for Day ${selectedDay}`,
           undo: () =>
             setState((latest) => ({
               ...latest,
@@ -160,6 +180,8 @@ export default function FocusTimerWidget({
               },
             })),
         });
+      } else if (activeFocusTask?.title) {
+        onNotify?.({ text: `Focus complete on "${activeFocusTask.title}"!` });
       } else {
         onNotify?.({ text: 'Focus session complete! Time for a short break.' });
       }
@@ -173,8 +195,10 @@ export default function FocusTimerWidget({
     autoTick,
     selectedHabitIdx,
     selectedDay,
+    activeFocusTask,
     activePalette,
     setState,
+    onCompleteFocusTask,
     onNotify,
   ]);
 
@@ -214,7 +238,8 @@ export default function FocusTimerWidget({
   const showMinimizedPill = (!isOpen && hasProgress) || (isOpen && isMinimized);
 
   if (showMinimizedPill) {
-    const linkedName = state.dailyHabits?.[selectedHabitIdx]?.name?.trim();
+    const linkedName =
+      activeFocusTask?.title || state.dailyHabits?.[selectedHabitIdx]?.name?.trim();
     return (
       <div className="no-print focus-mini-pill" role="status">
         <span
@@ -300,6 +325,25 @@ export default function FocusTimerWidget({
           </button>
         </div>
       </div>
+
+      {/* Linked Sub-Task Banner (when launched from My Day Tasks) */}
+      {activeFocusTask && (
+        <div className="focus-task-banner">
+          <span className="focus-task-banner-text truncate" title={activeFocusTask.title}>
+            🎯 {activeFocusTask.title}
+          </span>
+          <button
+            type="button"
+            onClick={onClearFocusTask}
+            className="stats-close-btn"
+            style={{ padding: 2 }}
+            title="Unlink task"
+            aria-label="Unlink task"
+          >
+            <X className="w-3 h-3" />
+          </button>
+        </div>
+      )}
 
       {/* Mode Switcher */}
       <div className="focus-mode-tabs">
@@ -447,7 +491,9 @@ export default function FocusTimerWidget({
             onChange={(e) => setAutoTick(e.target.checked)}
           />
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" style={{ color: accentColor }} />
-          <span>Auto-tick habit ✓ when timer finishes</span>
+          <span>
+            {activeFocusTask ? 'Auto-tick task & habit ✓ on finish' : 'Auto-tick habit ✓ when timer finishes'}
+          </span>
         </label>
       </div>
     </div>

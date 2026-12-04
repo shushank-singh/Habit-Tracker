@@ -77,6 +77,8 @@ export default function Toolbar({
   onExportBackup,
   onRestoreBackup,
   onOpenStory,
+  onOpenTasks,
+  pendingTasksCount = 0,
   onOpenReminders,
   remindersEnabled = false,
   isOnline = true,
@@ -514,6 +516,18 @@ export default function Toolbar({
               </button>
 
               <button
+                onClick={onOpenTasks}
+                className="tb-btn"
+                title="My Day Tasks & Habit Sub-Tasks (Offline)"
+              >
+                <span aria-hidden="true">✅</span>
+                <span>Tasks</span>
+                {pendingTasksCount > 0 && (
+                  <span className="tb-arch-count">{pendingTasksCount}</span>
+                )}
+              </button>
+
+              <button
                 onClick={onOpenReminders}
                 className={`tb-btn ${remindersEnabled ? 'is-active-pill' : ''}`}
                 title={isOnline ? 'Install App (PWA) & Daily Reminders' : 'Offline Mode · App & Reminders'}
@@ -660,6 +674,11 @@ export default function Toolbar({
           <button onClick={onOpenStory} className="tb-btn">
             <span aria-hidden="true">📸</span>
             <span>Story</span>
+          </button>
+          <button onClick={onOpenTasks} className="tb-btn azur-tb-btn">
+            <span aria-hidden="true">✅</span>
+            <span>Tasks</span>
+            {pendingTasksCount > 0 && <span className="tb-arch-count">{pendingTasksCount}</span>}
           </button>
           <button
             onClick={onOpenReminders}
@@ -956,6 +975,16 @@ export default function Toolbar({
                   >
                     <Timer className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
                     <span>{timerStatus?.isRunning ? timerStatus.formatted : 'Focus'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen?.(false);
+                      onOpenTasks?.();
+                    }}
+                    className="tb-btn"
+                  >
+                    <span aria-hidden="true">✅</span>
+                    <span>Tasks</span>
                   </button>
                   <button
                     onClick={() => {

@@ -10,11 +10,13 @@ import DailyJournalModal from './components/DailyJournalModal';
 import FocusTimerWidget from './components/FocusTimerWidget';
 import MonthlyRecapModal from './components/MonthlyRecapModal';
 import RemindersModal from './components/RemindersModal';
+import TasksDrawer from './components/TasksDrawer';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { evaluateMilestoneBadges } from './utils/gamification';
 import { playCelebrationSound } from './utils/audio';
 import { getPalette } from './utils/themes';
+import { loadLocalTasks, saveLocalTasks } from './utils/tasks';
 import {
   loadReminderSettings,
   saveReminderSettings,
@@ -59,6 +61,9 @@ export default function App() {
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [isTasksOpen, setIsTasksOpen] = useState(false);
+  const [tasks, setTasks] = useState(() => loadLocalTasks());
+  const [activeFocusTask, setActiveFocusTask] = useState(null);
   const [isJournalOpen, setIsJournalOpen] = useState(false);
   const [journalInitialDay, setJournalInitialDay] = useState(1);
   const [isFocusOpen, setIsFocusOpen] = useState(false);
@@ -120,6 +125,10 @@ export default function App() {
   useEffect(() => {
     saveReminderSettings(reminders);
   }, [reminders]);
+
+  useEffect(() => {
+    saveLocalTasks(tasks);
+  }, [tasks]);
 
   // Track online/offline status & PWA beforeinstallprompt
   useEffect(() => {
@@ -436,6 +445,8 @@ export default function App() {
         onExportBackup={handleExportBackup}
         onRestoreBackup={handleRestoreBackup}
         onOpenStory={() => setIsStoryOpen(true)}
+        onOpenTasks={() => setIsTasksOpen(true)}
+        pendingTasksCount={tasks.filter((t) => !t.completed).length}
         onOpenReminders={() => setIsRemindersOpen(true)}
         remindersEnabled={reminders.enabled}
         isOnline={isOnline}
@@ -623,6 +634,30 @@ export default function App() {
         onNotify={showToast}
       />
 
+      {/* My Day & Habit Sub-Tasks Drawer */}
+      <TasksDrawer
+        isOpen={isTasksOpen}
+        onClose={() => setIsTasksOpen(false)}
+        state={state}
+        setState={setState}
+        tasks={tasks}
+        setTasks={setTasks}
+        soundEnabled={prefs.soundEnabled}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onStartFocusForTask={(task, day) => {
+          setIsTasksOpen(false);
+          setActiveFocusTask({
+            id: task.id,
+            title: task.title,
+            habitIdx: task.habitIdx,
+            day,
+          });
+          setIsFocusOpen(true);
+          showToast({ text: `Focus Studio ready for "${task.title}"` });
+        }}
+        onNotify={showToast}
+      />
+
       {/* Multi-Month Archive Modal */}
       <MonthArchiveModal
         isOpen={isArchiveOpen}
@@ -657,6 +692,14 @@ export default function App() {
         setState={setState}
         soundEnabled={prefs.soundEnabled}
         colorPalette={prefs.colorPalette || 'classic'}
+        activeFocusTask={activeFocusTask}
+        onClearFocusTask={() => setActiveFocusTask(null)}
+        onCompleteFocusTask={(taskId) => {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? { ...t, completed: true } : t))
+          );
+          setActiveFocusTask(null);
+        }}
         onNotify={showToast}
         onTimerStatusChange={handleTimerStatusChange}
       />
