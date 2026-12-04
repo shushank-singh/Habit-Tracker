@@ -233,7 +233,7 @@ export default function App() {
   const setColorPalette = (colorPalette) => setPrefs((p) => ({ ...p, colorPalette }));
 
   const handleZoom = (delta) => {
-    setZoomLevel((prev) => Math.min(Math.max(Number((prev + delta).toFixed(2)), 0.6), 2.4));
+    setZoomLevel((prev) => Math.min(Math.max(Number((prev + delta).toFixed(2)), 0.4), 2.4));
   };
 
   const handleResetZoom = () => {
@@ -455,7 +455,7 @@ export default function App() {
           <div
             className="paper-page"
             style={{
-              width: `calc(min(1160px, 96vw) * ${zoomLevel})`,
+              '--zoom': zoomLevel,
             }}
           >
             <HabitTrackerSheet

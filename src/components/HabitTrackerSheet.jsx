@@ -1633,7 +1633,7 @@ export default function HabitTrackerSheet({
               activeInput.onNext();
             }
           }}
-          className="no-print absolute bg-transparent border-0 outline-none"
+          className="no-print absolute bg-transparent border-0 outline-none sheet-inline-input"
           style={{
             left: `${(activeInput.x / SHEET_W) * 100}%`,
             top: `${(activeInput.y / SHEET_H) * 100}%`,
@@ -1644,6 +1644,7 @@ export default function HabitTrackerSheet({
                 ? barInkColor
                 : paperInkColor,
             fontFamily: penFontFamily,
+            '--input-cqw': `${(activeInput.fontSizePx / SHEET_W) * 100}cqw`,
             fontSize: `${(activeInput.fontSizePx / SHEET_W) * 100}cqw`,
             fontWeight: activeInput.fontWeight,
             lineHeight: 1.1,

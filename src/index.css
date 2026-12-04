@@ -69,6 +69,7 @@ body {
 /* A4 Landscape Paper Sheet (297mm x 210mm) */
 .paper-page {
   aspect-ratio: 297 / 210;
+  width: calc(min(1160px, 96vw) * var(--zoom, 1));
   margin: 0 auto;
   background-color: #ffffff;
   border-radius: 3px;
@@ -80,7 +81,37 @@ body {
   overflow: hidden;
   position: relative;
   flex-shrink: 0;
+  touch-action: manipulation;
   transition: width 0.16s ease, box-shadow 0.2s ease;
+}
+
+@media (max-width: 767px) {
+  .app-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-main {
+    align-items: flex-start;
+    padding: 8px 8px 72px 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .sheet-viewport-wrapper {
+    justify-content: flex-start;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .paper-page {
+    width: calc(clamp(780px, (100dvh - 175px) * 1.414, 980px) * var(--zoom, 1));
+    margin: 0;
+  }
+
+  .sheet-inline-input {
+    font-size: max(16px, var(--input-cqw)) !important;
+  }
 }
 
 .habit-sheet-svg {
