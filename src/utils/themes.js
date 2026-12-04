@@ -239,17 +239,144 @@ export const STICKER_PACK = [
   '✨', '🎨', '🍓', '💫',
 ];
 
+export const INK_PALETTES = [
+  { name: 'Ballpoint Black', color: '#1c1917' },
+  { name: 'Navy Ink', color: '#1d3557' },
+  { name: 'Teal Gel', color: '#0f766e' },
+  { name: 'Forest Green', color: '#065f46' },
+  { name: 'Espresso Brown', color: '#5c3a21' },
+  { name: 'Amber Gold', color: '#b45309' },
+  { name: 'Crimson', color: '#9f1239' },
+  { name: 'Plum Berry', color: '#86198f' },
+  { name: 'Royal Violet', color: '#4338ca' },
+  { name: 'Slate Blue', color: '#334155' },
+];
+
+export const FONT_STYLES = {
+  handwriting: {
+    id: 'handwriting',
+    label: 'Caveat Ink',
+    emoji: '✍️',
+    family: "'Caveat', cursive",
+    sheetSize: 20,
+    sheetWeight: '600',
+    yOffset: 16.5,
+    monthSize: 32,
+    monthWeight: '700',
+    journalSize: '21px',
+  },
+  kalam: {
+    id: 'kalam',
+    label: 'Kalam Pen',
+    emoji: '🖋️',
+    family: "'Kalam', cursive",
+    sheetSize: 15,
+    sheetWeight: '400',
+    yOffset: 15.5,
+    monthSize: 25,
+    monthWeight: '700',
+    journalSize: '16px',
+  },
+  patrick: {
+    id: 'patrick',
+    label: 'Neat Print',
+    emoji: '📓',
+    family: "'Patrick Hand', cursive",
+    sheetSize: 16.5,
+    sheetWeight: '400',
+    yOffset: 15.5,
+    monthSize: 28,
+    monthWeight: '400',
+    journalSize: '18px',
+  },
+  dancing: {
+    id: 'dancing',
+    label: 'Calligraphy',
+    emoji: '✒️',
+    family: "'Dancing Script', cursive",
+    sheetSize: 18,
+    sheetWeight: '700',
+    yOffset: 16,
+    monthSize: 30,
+    monthWeight: '700',
+    journalSize: '20px',
+  },
+  serif: {
+    id: 'serif',
+    label: 'Classic Serif',
+    emoji: '📜',
+    family: "'Cormorant Garamond', Georgia, serif",
+    sheetSize: 16.5,
+    sheetWeight: '700',
+    yOffset: 15.5,
+    monthSize: 26,
+    monthWeight: '700',
+    journalSize: '18px',
+  },
+  clean: {
+    id: 'clean',
+    label: 'Clean Sans',
+    emoji: '🔤',
+    family: "'Inter', sans-serif",
+    sheetSize: 13,
+    sheetWeight: '500',
+    yOffset: 15,
+    monthSize: 22,
+    monthWeight: '600',
+    journalSize: '14px',
+  },
+  mono: {
+    id: 'mono',
+    label: 'Typewriter',
+    emoji: '⌨️',
+    family: "'Courier Prime', ui-monospace, monospace",
+    sheetSize: 12.5,
+    sheetWeight: '400',
+    yOffset: 15,
+    monthSize: 21,
+    monthWeight: '700',
+    journalSize: '14px',
+  },
+};
+
+export function getFontSpec(fontStyle) {
+  return FONT_STYLES[fontStyle] || FONT_STYLES.handwriting;
+}
+
 const DARK_PAPER_GEL_INK_MAP = {
   '#1c1917': '#e2e8f0', // Ballpoint Black -> Silver Gel
   '#1d3557': '#93c5fd', // Navy Ink -> Sky Gel
-  '#9f1239': '#fda4af', // Crimson -> Rose Gel
+  '#0f766e': '#5eead4', // Teal Gel -> Aqua Gel
   '#065f46': '#6ee7b7', // Forest Green -> Mint Gel
+  '#5c3a21': '#fdba74', // Espresso -> Caramel Gel
+  '#b45309': '#fcd34d', // Amber -> Gold Gel
+  '#9f1239': '#fda4af', // Crimson -> Rose Gel
+  '#86198f': '#f0abfc', // Plum -> Orchid Gel
   '#4338ca': '#a5b4fc', // Royal Violet -> Periwinkle Gel
+  '#334155': '#cbd5e1', // Slate -> Frost Gel
 };
+
+function lightenHexForDarkPaper(hex) {
+  const clean = (hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#e2e8f0';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  // Relative luminance check
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum >= 0.45) return hex;
+  // Blend 65% toward crisp soft white for custom dark inks on Night Desk paper
+  const mix = (c) => Math.round(c + (242 - c) * 0.65);
+  return `#${[mix(r), mix(g), mix(b)]
+    .map((v) => v.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
 
 export function getDisplayInkColor(inkColor, deskTheme, surface = 'paper') {
   if (surface === 'paper' && deskTheme === 'dark') {
-    return DARK_PAPER_GEL_INK_MAP[inkColor?.toLowerCase()] || '#e2e8f0';
+    const mapped = DARK_PAPER_GEL_INK_MAP[inkColor?.toLowerCase()];
+    if (mapped) return mapped;
+    return lightenHexForDarkPaper(inkColor);
   }
   return inkColor || '#1d3557';
 }

@@ -29,20 +29,14 @@ import { getCheckStatus } from '../utils/habitStatus';
 import {
   COLOR_PALETTES,
   DESK_THEMES,
+  FONT_STYLES,
+  INK_PALETTES,
   MOOD_OPTIONS,
   STICKER_PACK,
   getDeskTheme,
   getPalette,
 } from '../utils/themes';
 import { SAMPLE_INITIAL_STATE, BLANK_INITIAL_STATE } from './HabitTrackerSheet';
-
-const INK_PALETTES = [
-  { name: 'Ballpoint Black', color: '#1c1917' },
-  { name: 'Navy Ink', color: '#1d3557' },
-  { name: 'Crimson', color: '#9f1239' },
-  { name: 'Forest Green', color: '#065f46' },
-  { name: 'Royal Violet', color: '#4338ca' },
-];
 
 const MONTHS = [
   { name: 'January', days: 31 },
@@ -311,27 +305,55 @@ export default function Toolbar({
         )}
       </div>
 
-      <div className="tb-pill tb-ink-group" title="Pen Ink Color">
+      <div className="tb-pill tb-ink-group" title="Text / Pen Ink Color">
         {INK_PALETTES.map((p) => (
           <button
             key={p.name}
             onClick={() => setInkColor(p.color)}
             title={p.name}
             aria-label={p.name}
-            className={`tb-ink-dot ${inkColor === p.color ? 'is-selected' : ''}`}
+            className={`tb-ink-dot ${inkColor?.toLowerCase() === p.color.toLowerCase() ? 'is-selected' : ''}`}
             style={{ backgroundColor: p.color }}
           />
         ))}
+        <label
+          className={`tb-ink-custom ${
+            !INK_PALETTES.some((p) => p.color.toLowerCase() === inkColor?.toLowerCase())
+              ? 'is-selected'
+              : ''
+          }`}
+          title="Pick any custom text color"
+          aria-label="Custom text color"
+          style={
+            !INK_PALETTES.some((p) => p.color.toLowerCase() === inkColor?.toLowerCase())
+              ? { background: inkColor }
+              : undefined
+          }
+        >
+          <input
+            type="color"
+            value={inkColor || '#1d3557'}
+            onChange={(e) => setInkColor(e.target.value)}
+            className="hidden-color-input"
+          />
+        </label>
       </div>
 
-      <button
-        onClick={() => setFontStyle(fontStyle === 'handwriting' ? 'clean' : 'handwriting')}
-        className="tb-btn"
-        title="Toggle between handwritten ink and clean sans-serif typography"
-      >
+      <div className="tb-pill" title="Text Font Style">
         <Type className="w-3.5 h-3.5 text-stone-500 shrink-0" />
-        <span>{fontStyle === 'handwriting' ? 'Ink Font' : 'Sans Font'}</span>
-      </button>
+        <select
+          value={FONT_STYLES[fontStyle] ? fontStyle : 'handwriting'}
+          onChange={(e) => setFontStyle(e.target.value)}
+          aria-label="Select Text Font"
+          className="tb-select"
+        >
+          {Object.values(FONT_STYLES).map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.emoji} {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <button
         onClick={() => setSoundEnabled(!soundEnabled)}
@@ -751,17 +773,40 @@ export default function Toolbar({
 
               {/* Pen Ink Color */}
               <div className="mob-sheet-row">
-                <span className="mob-sheet-label">Ink Color</span>
-                <div className="flex items-center gap-2">
+                <span className="mob-sheet-label">Text Color</span>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
                   {INK_PALETTES.map((p) => (
                     <button
                       key={p.name}
                       onClick={() => setInkColor(p.color)}
                       aria-label={p.name}
-                      className={`mob-ink-swatch ${inkColor === p.color ? 'is-selected' : ''}`}
+                      title={p.name}
+                      className={`mob-ink-swatch ${
+                        inkColor?.toLowerCase() === p.color.toLowerCase() ? 'is-selected' : ''
+                      }`}
                       style={{ backgroundColor: p.color }}
                     />
                   ))}
+                  <label
+                    className={`tb-ink-custom mob-ink-custom ${
+                      !INK_PALETTES.some((p) => p.color.toLowerCase() === inkColor?.toLowerCase())
+                        ? 'is-selected'
+                        : ''
+                    }`}
+                    title="Pick any custom text color"
+                    style={
+                      !INK_PALETTES.some((p) => p.color.toLowerCase() === inkColor?.toLowerCase())
+                        ? { background: inkColor }
+                        : undefined
+                    }
+                  >
+                    <input
+                      type="color"
+                      value={inkColor || '#1d3557'}
+                      onChange={(e) => setInkColor(e.target.value)}
+                      className="hidden-color-input"
+                    />
+                  </label>
                 </div>
               </div>
 
@@ -803,13 +848,18 @@ export default function Toolbar({
               <div className="mob-sheet-row">
                 <span className="mob-sheet-label">Font & Sound</span>
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setFontStyle(fontStyle === 'handwriting' ? 'clean' : 'handwriting')}
-                    className="tb-btn"
+                  <select
+                    value={FONT_STYLES[fontStyle] ? fontStyle : 'handwriting'}
+                    onChange={(e) => setFontStyle(e.target.value)}
+                    aria-label="Select Text Font"
+                    className="mob-sheet-select"
                   >
-                    <Type className="w-3.5 h-3.5 text-stone-500" />
-                    <span>{fontStyle === 'handwriting' ? 'Ink Font' : 'Sans Font'}</span>
-                  </button>
+                    {Object.values(FONT_STYLES).map((f) => (
+                      <option key={`mob-f-${f.id}`} value={f.id}>
+                        {f.emoji} {f.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     onClick={() => setSoundEnabled(!soundEnabled)}
                     className={`tb-icon-btn ${soundEnabled ? 'is-sound-on' : ''}`}

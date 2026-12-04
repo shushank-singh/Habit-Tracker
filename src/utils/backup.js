@@ -2,7 +2,7 @@ import {
   sanitizeSheetState,
   getArchiveKeyForSheet,
 } from './archive';
-import { DESK_THEMES, COLOR_PALETTES } from './themes';
+import { DESK_THEMES, COLOR_PALETTES, FONT_STYLES } from './themes';
 
 const BACKUP_APP_ID = 'aesthetic-habit-tracker';
 
@@ -40,7 +40,7 @@ function sanitizePrefs(rawPrefs) {
   if (typeof rawPrefs.inkColor === 'string' && rawPrefs.inkColor.startsWith('#')) {
     out.inkColor = rawPrefs.inkColor;
   }
-  if (rawPrefs.fontStyle === 'handwriting' || rawPrefs.fontStyle === 'clean') {
+  if (rawPrefs.fontStyle && FONT_STYLES[rawPrefs.fontStyle]) {
     out.fontStyle = rawPrefs.fontStyle;
   }
   if (typeof rawPrefs.soundEnabled === 'boolean') {

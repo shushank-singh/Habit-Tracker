@@ -23,6 +23,7 @@ import {
   MOOD_OPTIONS,
   getPalette,
   getDisplayInkColor,
+  getFontSpec,
 } from '../utils/themes';
 
 export default function MobileTrackerView({
@@ -65,8 +66,8 @@ export default function MobileTrackerView({
     }
   }, [selectedDay]);
 
-  const penFontFamily =
-    fontStyle === 'handwriting' ? "'Caveat', cursive" : "'Inter', sans-serif";
+  const fontSpec = getFontSpec(fontStyle);
+  const penFontFamily = fontSpec.family;
 
   const namedDailyIndices = (state.dailyHabits || [])
     .map((h, i) => (h.name?.trim() ? i : null))

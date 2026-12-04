@@ -9,7 +9,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { getCheckStatus } from '../utils/habitStatus';
-import { MOOD_OPTIONS, getPalette, getDisplayInkColor } from '../utils/themes';
+import { MOOD_OPTIONS, getPalette, getDisplayInkColor, getFontSpec } from '../utils/themes';
 
 const REFLECTION_PROMPTS = [
   'What went well today?',
@@ -60,8 +60,8 @@ export default function DailyJournalModal({
   const activePalette = getPalette(colorPalette);
   const accentColor = activePalette.themeColors.tealBanner;
   const paperInk = getDisplayInkColor(inkColor, deskTheme, 'paper');
-  const penFont =
-    fontStyle === 'handwriting' ? "'Caveat', cursive" : "'Inter', sans-serif";
+  const fontSpec = getFontSpec(fontStyle);
+  const penFont = fontSpec.family;
 
   const namedHabits = (state.dailyHabits || [])
     .map((h, idx) => (h.name?.trim() ? { ...h, idx } : null))
@@ -262,8 +262,8 @@ export default function DailyJournalModal({
               style={{
                 color: paperInk,
                 fontFamily: penFont,
-                fontSize: fontStyle === 'handwriting' ? '21px' : '14px',
-                fontWeight: fontStyle === 'handwriting' ? 600 : 400,
+                fontSize: fontSpec.journalSize,
+                fontWeight: Number(fontSpec.sheetWeight),
               }}
             />
 
@@ -323,7 +323,7 @@ export default function DailyJournalModal({
                     className="journal-entry-text"
                     style={{
                       fontFamily: penFont,
-                      fontSize: fontStyle === 'handwriting' ? '18px' : '13px',
+                      fontSize: fontSpec.journalSize,
                     }}
                   >
                     {entry.text}

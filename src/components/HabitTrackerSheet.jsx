@@ -14,6 +14,7 @@ import {
   getDeskTheme,
   getPalette,
   getDisplayInkColor,
+  getFontSpec,
 } from '../utils/themes';
 import confetti from 'canvas-confetti';
 
@@ -212,6 +213,8 @@ export default function HabitTrackerSheet({
   const paletteTheme = activePalette.themeColors;
   const paperInkColor = getDisplayInkColor(inkColor, deskTheme, 'paper');
   const barInkColor = getDisplayInkColor(inkColor, deskTheme, 'pastel');
+  const fontSpec = getFontSpec(fontStyle);
+  const penFontFamily = fontSpec.family;
 
   const TOTAL_DAYS = state.monthType || 31;
   const DEG_PER_DAY = 270 / TOTAL_DAYS;
@@ -420,7 +423,6 @@ export default function HabitTrackerSheet({
   const getActiveInputSpec = () => {
     if (!activeEdit) return null;
     const { kind, index } = activeEdit;
-    const isHand = fontStyle === 'handwriting';
 
     if (kind === 'month') {
       return {
@@ -429,8 +431,8 @@ export default function HabitTrackerSheet({
         w: 216,
         h: 38,
         value: state.month || '',
-        fontSizePx: isHand ? 32 : 22,
-        fontWeight: isHand ? 700 : 600,
+        fontSizePx: fontSpec.monthSize,
+        fontWeight: Number(fontSpec.monthWeight),
         placeholder: 'Month name...',
         onChange: (val) => setState({ ...state, month: val }),
         onNext: () => setActiveEdit({ kind: 'daily', index: 0 }),
@@ -445,8 +447,8 @@ export default function HabitTrackerSheet({
         w: BAR_TEXT_W - 12,
         h: TRACK_H - 2,
         value: state.dailyHabits[index]?.name || '',
-        fontSizePx: isHand ? 20 : 13,
-        fontWeight: isHand ? 600 : 500,
+        fontSizePx: fontSpec.sheetSize,
+        fontWeight: Number(fontSpec.sheetWeight),
         placeholder: `Habit ${index + 1}...`,
         onChange: (val) => {
           const updated = [...state.dailyHabits];
@@ -469,8 +471,8 @@ export default function HabitTrackerSheet({
         w: WEEKLY_GRID_X - lineX - 10,
         h: ROW_H - 3,
         value: state.weeklyHabits[index]?.name || '',
-        fontSizePx: isHand ? 20 : 13,
-        fontWeight: isHand ? 600 : 500,
+        fontSizePx: fontSpec.sheetSize,
+        fontWeight: Number(fontSpec.sheetWeight),
         placeholder: `Weekly goal ${index + 1}...`,
         onChange: (val) => {
           const updated = [...state.weeklyHabits];
@@ -492,8 +494,8 @@ export default function HabitTrackerSheet({
         w: MONTHLY_COL_X - BASE_LEFT_X - 10,
         h: ROW_H - 3,
         value: state.monthlyHabits[index]?.name || '',
-        fontSizePx: isHand ? 20 : 13,
-        fontWeight: isHand ? 600 : 500,
+        fontSizePx: fontSpec.sheetSize,
+        fontWeight: Number(fontSpec.sheetWeight),
         placeholder: `Monthly goal ${index + 1}...`,
         onChange: (val) => {
           const updated = [...state.monthlyHabits];
@@ -516,8 +518,8 @@ export default function HabitTrackerSheet({
         w: RIGHT_EDGE - startX - 8,
         h: ROW_H - 3,
         value: state.notes?.[index] || '',
-        fontSizePx: isHand ? 20 : 13,
-        fontWeight: isHand ? 600 : 500,
+        fontSizePx: fontSpec.sheetSize,
+        fontWeight: Number(fontSpec.sheetWeight),
         placeholder: 'Write note...',
         onChange: (val) => {
           const notes = [...(state.notes || ['', '', '', '', '', ''])];
@@ -535,8 +537,6 @@ export default function HabitTrackerSheet({
   };
 
   const activeInput = getActiveInputSpec();
-  const penFontFamily =
-    fontStyle === 'handwriting' ? "'Caveat', cursive" : "'Inter', sans-serif";
 
   // 9 o'clock end point of inner circle
   const endAngleWheel = -90 + TOTAL_DAYS * DEG_PER_DAY;
@@ -673,10 +673,10 @@ export default function HabitTrackerSheet({
             <text
               x="1036"
               y="84"
-              fontSize={fontStyle === 'handwriting' ? '32' : '22'}
-              fontWeight={fontStyle === 'handwriting' ? '700' : '600'}
+              fontSize={fontSpec.monthSize}
+              fontWeight={fontSpec.monthWeight}
               fontFamily={penFontFamily}
-              fill={paletteTheme.bannerInk}
+              fill={barInkColor}
               clipPath="url(#clip-month-line)"
               className="pointer-events-none select-none"
             >
@@ -739,9 +739,9 @@ export default function HabitTrackerSheet({
                 {!isEditing && (
                   <text
                     x={BAR_TEXT_X + 8}
-                    y={yStart + (fontStyle === 'handwriting' ? 16.5 : 15)}
-                    fontSize={fontStyle === 'handwriting' ? '20' : '13'}
-                    fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
+                    y={yStart + fontSpec.yOffset}
+                    fontSize={fontSpec.sheetSize}
+                    fontWeight={fontSpec.sheetWeight}
                     fontFamily={penFontFamily}
                     fill={barInkColor}
                     clipPath={`url(#clip-daily-${i})`}
@@ -1194,8 +1194,8 @@ export default function HabitTrackerSheet({
                   <text
                     x={lineStartX + 6}
                     y={yBottom - 6}
-                    fontSize={fontStyle === 'handwriting' ? '20' : '13'}
-                    fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
+                    fontSize={fontSpec.sheetSize}
+                    fontWeight={fontSpec.sheetWeight}
                     fontFamily={penFontFamily}
                     fill={paperInkColor}
                     clipPath={`url(#clip-weekly-${rIdx})`}
@@ -1326,8 +1326,8 @@ export default function HabitTrackerSheet({
                   <text
                     x={BASE_LEFT_X + 6}
                     y={yBottom - 6}
-                    fontSize={fontStyle === 'handwriting' ? '20' : '13'}
-                    fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
+                    fontSize={fontSpec.sheetSize}
+                    fontWeight={fontSpec.sheetWeight}
                     fontFamily={penFontFamily}
                     fill={paperInkColor}
                     clipPath={`url(#clip-monthly-${rIdx})`}
@@ -1444,8 +1444,8 @@ export default function HabitTrackerSheet({
                   <text
                     x={editX + 6}
                     y={lineY - 6}
-                    fontSize={fontStyle === 'handwriting' ? '20' : '13'}
-                    fontWeight={fontStyle === 'handwriting' ? '600' : '500'}
+                    fontSize={fontSpec.sheetSize}
+                    fontWeight={fontSpec.sheetWeight}
                     fontFamily={penFontFamily}
                     fill={paperInkColor}
                     clipPath={`url(#clip-note-${idx})`}
@@ -1640,9 +1640,7 @@ export default function HabitTrackerSheet({
             width: `${(activeInput.w / SHEET_W) * 100}%`,
             height: `${(activeInput.h / SHEET_H) * 100}%`,
             color:
-              activeEdit?.kind === 'month'
-                ? paletteTheme.bannerInk
-                : activeEdit?.kind === 'daily'
+              activeEdit?.kind === 'daily' || activeEdit?.kind === 'month'
                 ? barInkColor
                 : paperInkColor,
             fontFamily: penFontFamily,
@@ -1656,9 +1654,7 @@ export default function HabitTrackerSheet({
                 : 'rgba(255, 255, 255, 0.45)',
             borderRadius: '2px',
             boxShadow: `inset 0 -1.5px 0 ${
-              activeEdit?.kind === 'month'
-                ? paletteTheme.bannerInk
-                : activeEdit?.kind === 'daily'
+              activeEdit?.kind === 'daily' || activeEdit?.kind === 'month'
                 ? barInkColor
                 : paperInkColor
             }`,
