@@ -75,6 +75,7 @@ export default function StatsDrawer({
   state,
   archive,
   onSelectMonthKey,
+  onOpenStory,
   deskTheme = 'light',
   colorPalette = 'classic',
 }) {
@@ -836,7 +837,18 @@ export default function StatsDrawer({
         </div>
 
         {/* Footer */}
-        <div className="stats-footer">
+        <div className="stats-footer stats-footer-split">
+          {onOpenStory && (
+            <button
+              type="button"
+              onClick={onOpenStory}
+              className="stats-story-btn"
+              style={{ borderColor: activePalette.themeColors.tealBanner, color: activePalette.themeColors.tealBanner }}
+            >
+              <span>📸</span>
+              <span>9:16 Story Recap</span>
+            </button>
+          )}
           <button onClick={onClose} className="stats-done-btn">
             Back to Habit Tracker
           </button>

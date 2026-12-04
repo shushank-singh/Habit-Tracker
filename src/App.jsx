@@ -8,6 +8,7 @@ import StatsDrawer from './components/StatsDrawer';
 import MonthArchiveModal from './components/MonthArchiveModal';
 import DailyJournalModal from './components/DailyJournalModal';
 import FocusTimerWidget from './components/FocusTimerWidget';
+import MonthlyRecapModal from './components/MonthlyRecapModal';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { evaluateMilestoneBadges } from './utils/gamification';
@@ -50,6 +51,7 @@ export default function App() {
 
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isJournalOpen, setIsJournalOpen] = useState(false);
   const [journalInitialDay, setJournalInitialDay] = useState(1);
   const [isFocusOpen, setIsFocusOpen] = useState(false);
@@ -345,6 +347,7 @@ export default function App() {
         timerStatus={timerStatus}
         onExportBackup={handleExportBackup}
         onRestoreBackup={handleRestoreBackup}
+        onOpenStory={() => setIsStoryOpen(true)}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -494,8 +497,24 @@ export default function App() {
         state={state}
         archive={archive}
         onSelectMonthKey={handleSelectMonthKey}
+        onOpenStory={() => {
+          setIsStatsOpen(false);
+          setIsStoryOpen(true);
+        }}
         deskTheme={prefs.deskTheme || 'light'}
         colorPalette={prefs.colorPalette || 'classic'}
+      />
+
+      {/* Monthly Recap Story (9:16 Shareable Card) Modal */}
+      <MonthlyRecapModal
+        isOpen={isStoryOpen}
+        onClose={() => setIsStoryOpen(false)}
+        state={state}
+        inkColor={prefs.inkColor}
+        fontStyle={prefs.fontStyle}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onNotify={showToast}
       />
 
       {/* Multi-Month Archive Modal */}

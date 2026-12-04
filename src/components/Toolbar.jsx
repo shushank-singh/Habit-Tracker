@@ -76,6 +76,7 @@ export default function Toolbar({
   timerStatus,
   onExportBackup,
   onRestoreBackup,
+  onOpenStory,
   onOpenStats,
   onNotify,
   svgRef,
@@ -502,6 +503,11 @@ export default function Toolbar({
                 )}
               </button>
 
+              <button onClick={onOpenStory} className="tb-btn" title="Generate 9:16 Monthly Recap Story Card">
+                <span aria-hidden="true">📸</span>
+                <span>Story</span>
+              </button>
+
               <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
                 <span aria-hidden="true">📊</span>
                 <span>Stats</span>
@@ -624,6 +630,10 @@ export default function Toolbar({
             <span aria-hidden="true">🗓️</span>
             <span>Archive</span>
             {archiveCount > 1 && <span className="tb-arch-count">{archiveCount}</span>}
+          </button>
+          <button onClick={onOpenStory} className="tb-btn">
+            <span aria-hidden="true">📸</span>
+            <span>Story</span>
           </button>
           <button onClick={onOpenStats} className="tb-btn">
             <span aria-hidden="true">📊</span>

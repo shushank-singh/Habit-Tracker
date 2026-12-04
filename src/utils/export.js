@@ -85,3 +85,95 @@ export function exportToPNG(svgElement, filename = 'habit-tracker-a4.png', bgCol
 
   img.src = url;
 }
+
+/**
+ * Render an SVG element (e.g., 9:16 Monthly Recap Story card) to a crisp 1080x1920 PNG
+ * and either download it or open the native Web Share sheet if supported.
+ */
+export function exportStoryToPNG(
+  svgElement,
+  {
+    filename = 'monthly-recap-story.png',
+    bgColor = '#ffffff',
+    width = 1080,
+    height = 1920,
+    share = false,
+    shareTitle = 'Monthly Habit Recap',
+  } = {}
+) {
+  return new Promise((resolve) => {
+    if (!svgElement) {
+      resolve('failed');
+      return;
+    }
+
+    const serializer = new XMLSerializer();
+    const source = normalizeSvgAttributes(
+      serializer.serializeToString(svgElement),
+      `${width}`,
+      `${height}`
+    );
+
+    const img = new Image();
+    const svgBlob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(svgBlob);
+
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      URL.revokeObjectURL(url);
+
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          resolve('failed');
+          return;
+        }
+
+        if (share && typeof navigator !== 'undefined' && navigator.share) {
+          try {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: shareTitle,
+                text: `${shareTitle} — Built with Aesthetic Habit Tracker`,
+                files: [file],
+              });
+              resolve('shared');
+              return;
+            }
+          } catch (err) {
+            if (err?.name === 'AbortError') {
+              resolve('cancelled');
+              return;
+            }
+            // Fall through to PNG download if share fails
+          }
+        }
+
+        const pngUrl = URL.createObjectURL(blob);
+        const downloadLink = document.createElement('a');
+        downloadLink.href = pngUrl;
+        downloadLink.download = filename;
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+        URL.revokeObjectURL(pngUrl);
+        resolve('downloaded');
+      }, 'image/png');
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve('failed');
+    };
+
+    img.src = url;
+  });
+}
