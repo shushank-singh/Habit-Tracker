@@ -74,6 +74,10 @@ export function sanitizeSheetState(raw, fallbackState) {
       ? raw.moods
       : {};
   const stickers = Array.isArray(raw.stickers) ? raw.stickers : [];
+  const dailyNotes =
+    raw.dailyNotes && typeof raw.dailyNotes === 'object' && !Array.isArray(raw.dailyNotes)
+      ? raw.dailyNotes
+      : {};
 
   return {
     ...fallbackState,
@@ -86,6 +90,7 @@ export function sanitizeSheetState(raw, fallbackState) {
     notes,
     moods,
     stickers,
+    dailyNotes,
   };
 }
 
@@ -176,6 +181,7 @@ export function createMonthSheet({
       notes: ['', '', '', '', '', ''],
       moods: {},
       stickers: [],
+      dailyNotes: {},
       updatedAt: Date.now(),
     };
   }
@@ -189,6 +195,7 @@ export function createMonthSheet({
     notes: ['', '', '', '', '', ''],
     moods: {},
     stickers: [],
+    dailyNotes: {},
     updatedAt: Date.now(),
   };
 }

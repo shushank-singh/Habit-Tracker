@@ -98,6 +98,11 @@ export const SAMPLE_INITIAL_STATE = {
     { id: 'sample-stk-1', emoji: '☕', x: 762, y: 144, scale: 1, rotation: 8 },
     { id: 'sample-stk-2', emoji: '✨', x: 1185, y: 842, scale: 1, rotation: -10 },
   ],
+  dailyNotes: {
+    1: 'Strong start to the month! Morning stretch + deep focus felt effortless.',
+    4: 'Finished 20 pages before lunch and stayed hydrated all day.',
+    7: 'Great weekend reset — ready to keep the streak going.',
+  },
 };
 
 export const BLANK_INITIAL_STATE = {
@@ -123,6 +128,7 @@ export const BLANK_INITIAL_STATE = {
   notes: ['', '', '', '', '', ''],
   moods: {},
   stickers: [],
+  dailyNotes: {},
 };
 
 // A3 Landscape SVG coordinate space (420mm x 297mm @ 3px/mm = 1260 x 891)
@@ -186,6 +192,7 @@ export default function HabitTrackerSheet({
   svgRef,
   onCellHover,
   onNotify,
+  onOpenJournal,
 }) {
   const [activeEdit, setActiveEdit] = useState(null); // { kind, index }
   const [moodDay, setMoodDay] = useState(1);
@@ -990,13 +997,14 @@ export default function HabitTrackerSheet({
             const activeMoodId = state.moods?.[moodDay];
             const activeMood = MOOD_OPTIONS.find((m) => m.id === activeMoodId);
             const loggedMoodCount = Object.keys(state.moods || {}).length;
+            const hasDayNote = Boolean(state.dailyNotes?.[moodDay]?.trim());
             return (
               <g
                 id="center-mood-medallion"
                 className="cursor-pointer"
                 onClick={() => setIsMoodPickerOpen((o) => !o)}
               >
-                <title>Click to log Daily Mood or drop Journal Stickers</title>
+                <title>Click to log Daily Mood, Reflection Note, or Stickers</title>
                 <circle
                   cx={CX}
                   cy={CY}
@@ -1024,7 +1032,7 @@ export default function HabitTrackerSheet({
                   fill={activeDesk.mutedText}
                   className="pointer-events-none select-none"
                 >
-                  {`DAY ${moodDay} MOOD`}
+                  {`DAY ${moodDay}${hasDayNote ? ' · 📝' : ' MOOD'}`}
                 </text>
                 <text
                   x={CX}
@@ -1518,6 +1526,40 @@ export default function HabitTrackerSheet({
                 </button>
               );
             })}
+          </div>
+          <div className="sheet-mood-reflection">
+            <div className="flex items-center justify-between mb-1">
+              <span className="sheet-mood-sub" style={{ marginBottom: 0 }}>
+                Day {moodDay} Reflection
+              </span>
+              {onOpenJournal && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMoodPickerOpen(false);
+                    onOpenJournal(moodDay);
+                  }}
+                  className="sheet-mood-journal-link"
+                >
+                  Full Journal →
+                </button>
+              )}
+            </div>
+            <textarea
+              rows={2}
+              value={state.dailyNotes?.[moodDay] || ''}
+              placeholder={`How did Day ${moodDay} go?`}
+              onChange={(e) =>
+                setState({
+                  ...state,
+                  dailyNotes: {
+                    ...(state.dailyNotes || {}),
+                    [moodDay]: e.target.value,
+                  },
+                })
+              }
+              className="sheet-mood-textarea"
+            />
           </div>
           <div className="sheet-mood-stickers">
             <span className="sheet-mood-sub">Quick Sticker</span>

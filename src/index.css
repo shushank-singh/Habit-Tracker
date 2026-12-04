@@ -2920,3 +2920,500 @@ body[data-desk-theme='dark'] {
   background: rgba(45, 212, 191, 0.18);
   color: #5eead4;
 }
+
+/* ========================================================================== */
+/* DAILY JOURNAL / REFLECTION NOTE & POMODORO FOCUS TIMER                     */
+/* ========================================================================== */
+.tb-timer-live {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.sheet-mood-reflection {
+  border-top: 1px solid #ece8e0;
+  padding-top: 7px;
+  margin-bottom: 7px;
+}
+
+.sheet-mood-journal-link {
+  border: 0;
+  background: transparent;
+  color: #1D9589;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
+.sheet-mood-textarea {
+  width: 100%;
+  resize: none;
+  border-radius: 8px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #1c1917;
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 5px 7px;
+  outline: none;
+  line-height: 1.35;
+}
+.sheet-mood-textarea:focus {
+  border-color: #1D9589;
+}
+
+.mob-reflection-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2ddd3;
+}
+
+/* Daily Journal Modal */
+.journal-modal {
+  max-width: 660px;
+}
+
+.journal-day-bar {
+  background: #ffffff;
+  border: 1px solid #e4e0d8;
+  border-radius: 13px;
+  padding: 10px 12px;
+}
+
+.journal-day-heading {
+  font-size: 16px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.journal-habit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #57534e;
+  background: #f5f2eb;
+  border: 1px solid #e4e0d8;
+  padding: 3px 9px;
+  border-radius: 9999px;
+}
+
+.journal-editor-card {
+  background: #ffffff;
+  border: 1px solid #e4e0d8;
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journal-mood-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.journal-prompts-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.journal-prompt-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid #e2ddd3;
+  background: #faf9f6;
+  color: #57534e;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+.journal-prompt-chip:hover {
+  background: #f0ece3;
+  border-color: #c7c1b5;
+}
+
+.journal-textarea {
+  width: 100%;
+  min-height: 96px;
+  resize: vertical;
+  border-radius: 10px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  padding: 10px 12px;
+  outline: none;
+  line-height: 1.45;
+}
+.journal-textarea:focus {
+  border-color: #1D9589;
+  background: #ffffff;
+}
+
+.journal-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.journal-entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.journal-entry-item {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: 1.5px solid #e4e0d8;
+  border-radius: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease;
+}
+.journal-entry-item:hover {
+  transform: translateY(-1px);
+}
+
+.journal-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.journal-entry-day {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #292524;
+}
+
+.journal-entry-mood {
+  font-size: 11px;
+  font-weight: 600;
+  color: #78716c;
+}
+
+.journal-entry-text {
+  margin: 0;
+  color: #44403c;
+  white-space: pre-wrap;
+  line-height: 1.38;
+}
+
+/* Pomodoro / Focus Timer Floating Card & Mini-Pill */
+.focus-card {
+  position: fixed;
+  right: 16px;
+  bottom: 58px;
+  width: 296px;
+  max-width: calc(100vw - 24px);
+  z-index: 45;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #dedad2;
+  border-radius: 18px;
+  box-shadow: 0 20px 42px -10px rgba(28, 25, 23, 0.24);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  color: #1c1917;
+}
+
+.focus-mini-pill {
+  position: fixed;
+  right: 16px;
+  bottom: 58px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid #dedad2;
+  border-radius: 9999px;
+  padding: 5px 10px 5px 12px;
+  box-shadow: 0 10px 26px -6px rgba(28, 25, 23, 0.2);
+  max-width: 280px;
+}
+
+.focus-mini-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.focus-mini-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.focus-mini-habit {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #57534e;
+  max-width: 110px;
+}
+
+.focus-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.focus-card-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.focus-session-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 9999px;
+}
+
+.focus-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  background: #f3f0e8;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.focus-mode-tab {
+  border: 0;
+  background: transparent;
+  color: #57534e;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.focus-ring-wrap {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  margin: 2px auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-ring-track {
+  color: #ece8de;
+}
+
+.focus-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.focus-time-readout {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #1c1917;
+  line-height: 1.1;
+}
+
+.focus-mode-sub {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #78716c;
+  margin-top: 2px;
+}
+
+.focus-presets-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.focus-preset-btn {
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #e2ddd3;
+  background: #faf9f6;
+  color: #57534e;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.focus-preset-btn.is-active {
+  background: #ffffff;
+  font-weight: 700;
+}
+
+.focus-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.focus-play-btn {
+  flex: 1 1 0%;
+  height: 36px;
+  border-radius: 10px;
+  border: 0;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: filter 0.14s ease;
+}
+.focus-play-btn:hover {
+  filter: brightness(0.92);
+}
+
+.focus-reset-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #dedad2;
+  background: #faf9f6;
+  color: #57534e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.focus-reset-btn:hover {
+  background: #f0ece3;
+}
+
+.focus-link-box {
+  background: #faf9f6;
+  border: 1px solid #e7e3db;
+  border-radius: 11px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.focus-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.focus-select {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid #dedad2;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: 11.5px;
+  font-weight: 600;
+  outline: none;
+}
+
+.focus-day-sel {
+  flex: 0 0 72px;
+}
+
+.focus-autotick-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #57534e;
+  cursor: pointer;
+}
+
+/* Dark Theme Overrides for Daily Journal & Focus Timer */
+.app-shell[data-desk-theme='dark'] .tb-timer-live {
+  color: #5eead4;
+}
+
+.app-shell[data-desk-theme='dark'] .sheet-mood-reflection,
+.app-shell[data-desk-theme='dark'] .mob-reflection-row {
+  border-color: #2d3748;
+}
+
+.app-shell[data-desk-theme='dark'] .sheet-mood-textarea,
+.app-shell[data-desk-theme='dark'] .journal-textarea {
+  background: #242b38;
+  border-color: #364154;
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .journal-day-bar,
+.app-shell[data-desk-theme='dark'] .journal-editor-card,
+.app-shell[data-desk-theme='dark'] .journal-entry-item,
+.app-shell[data-desk-theme='dark'] .focus-card,
+.app-shell[data-desk-theme='dark'] .focus-mini-pill {
+  background: rgba(27, 34, 48, 0.96);
+  border-color: #2d3748;
+  color: #e2e8f0;
+}
+
+.app-shell[data-desk-theme='dark'] .journal-day-heading,
+.app-shell[data-desk-theme='dark'] .journal-entry-day,
+.app-shell[data-desk-theme='dark'] .focus-time-readout,
+.app-shell[data-desk-theme='dark'] .focus-mini-time,
+.app-shell[data-desk-theme='dark'] .focus-card-title {
+  color: #f1f5f9;
+}
+
+.app-shell[data-desk-theme='dark'] .journal-habit-badge,
+.app-shell[data-desk-theme='dark'] .journal-prompt-chip,
+.app-shell[data-desk-theme='dark'] .focus-mode-tabs,
+.app-shell[data-desk-theme='dark'] .focus-preset-btn,
+.app-shell[data-desk-theme='dark'] .focus-reset-btn,
+.app-shell[data-desk-theme='dark'] .focus-link-box,
+.app-shell[data-desk-theme='dark'] .focus-select {
+  background: #222a3a;
+  border-color: #364154;
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .focus-ring-track {
+  color: #2d3748;
+}
+
+.app-shell[data-desk-theme='dark'] .journal-entry-text,
+.app-shell[data-desk-theme='dark'] .journal-entry-mood,
+.app-shell[data-desk-theme='dark'] .focus-mode-sub,
+.app-shell[data-desk-theme='dark'] .focus-mini-habit,
+.app-shell[data-desk-theme='dark'] .focus-autotick-label,
+.app-shell[data-desk-theme='dark'] .focus-mode-tab {
+  color: #94a3b8;
+}

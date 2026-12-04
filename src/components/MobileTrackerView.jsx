@@ -7,6 +7,7 @@ import {
   Plus,
   Sparkles,
   History,
+  BookOpen,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
@@ -32,6 +33,7 @@ export default function MobileTrackerView({
   colorPalette = 'classic',
   archiveCount = 1,
   onOpenArchive,
+  onOpenJournal,
   onOpenControls,
 }) {
   const totalDays = state.monthType || 31;
@@ -278,6 +280,39 @@ export default function MobileTrackerView({
               );
             })}
           </div>
+        </div>
+
+        {/* Daily Reflection Quick Line */}
+        <div className="mob-reflection-row">
+          <input
+            type="text"
+            value={state.dailyNotes?.[selectedDay] || ''}
+            placeholder={`Day ${selectedDay} reflection or win...`}
+            onChange={(e) => {
+              const nextNotes = { ...(state.dailyNotes || {}) };
+              if (e.target.value === '') delete nextNotes[selectedDay];
+              else nextNotes[selectedDay] = e.target.value;
+              setState({ ...state, dailyNotes: nextNotes });
+            }}
+            className="mob-inline-input"
+            style={{
+              color: paperInkColor,
+              fontFamily: penFontFamily,
+              fontSize: fontStyle === 'handwriting' ? '18px' : '13px',
+              fontWeight: fontStyle === 'handwriting' ? 600 : 400,
+            }}
+          />
+          {onOpenJournal && (
+            <button
+              type="button"
+              onClick={() => onOpenJournal(selectedDay)}
+              className="mob-archive-pill"
+              title="Open Full Daily Journal"
+            >
+              <BookOpen className="w-3 h-3" style={{ color: paletteTheme.tealBanner }} />
+              <span>Journal</span>
+            </button>
+          )}
         </div>
       </section>
 

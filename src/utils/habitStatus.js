@@ -67,6 +67,10 @@ export function loadSavedHabitState(fallbackState) {
     const stickers = Array.isArray(parsed.stickers)
       ? parsed.stickers
       : fallbackState.stickers || [];
+    const dailyNotes =
+      parsed.dailyNotes && typeof parsed.dailyNotes === 'object' && !Array.isArray(parsed.dailyNotes)
+        ? parsed.dailyNotes
+        : fallbackState.dailyNotes || {};
 
     return {
       ...fallbackState,
@@ -78,6 +82,7 @@ export function loadSavedHabitState(fallbackState) {
       notes,
       moods,
       stickers,
+      dailyNotes,
     };
   } catch (err) {
     console.warn('Failed to parse saved state, preserving fallback:', err);

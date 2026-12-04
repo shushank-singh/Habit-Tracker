@@ -20,6 +20,8 @@ import {
   SmilePlus,
   Trash2,
   History,
+  BookOpen,
+  Timer,
 } from 'lucide-react';
 import { exportToPNG, exportToSVG } from '../utils/export';
 import { getCheckStatus } from '../utils/habitStatus';
@@ -72,6 +74,11 @@ export default function Toolbar({
   archiveCount = 1,
   onOpenArchive,
   onSwitchMonth,
+  onOpenJournal,
+  journalCount = 0,
+  isFocusOpen = false,
+  onToggleFocus,
+  timerStatus,
   onOpenStats,
   onNotify,
   svgRef,
@@ -514,6 +521,31 @@ export default function Toolbar({
             </div>
 
             <button
+              onClick={onOpenJournal}
+              className="tb-btn"
+              title="Daily Journal & Reflection Notes"
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+              <span className="tb-vibes-label">Journal</span>
+              {journalCount > 0 && (
+                <span className="tb-arch-count">{journalCount}</span>
+              )}
+            </button>
+
+            <button
+              onClick={onToggleFocus}
+              className={`tb-btn ${isFocusOpen || timerStatus?.isRunning ? 'is-active-pill' : ''}`}
+              title="Built-in Pomodoro Focus Timer"
+            >
+              <Timer className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+              {timerStatus?.isRunning ? (
+                <span className="tb-timer-live">{timerStatus.formatted}</span>
+              ) : (
+                <span className="tb-vibes-label">Focus</span>
+              )}
+            </button>
+
+            <button
               onClick={onOpenArchive}
               className="tb-btn"
               title="Multi-Month Archive & History"
@@ -739,19 +771,41 @@ export default function Toolbar({
                 </div>
               </div>
 
-              {/* Archive & Presets */}
+              {/* Archive, Journal & Focus */}
               <div className="mob-sheet-row">
-                <span className="mob-sheet-label">Month Archive</span>
-                <button
-                  onClick={() => {
-                    setIsMobileMenuOpen?.(false);
-                    onOpenArchive?.();
-                  }}
-                  className="tb-btn"
-                >
-                  <History className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
-                  <span>History ({archiveCount})</span>
-                </button>
+                <span className="mob-sheet-label">Studio Tools</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen?.(false);
+                      onOpenArchive?.();
+                    }}
+                    className="tb-btn"
+                  >
+                    <History className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                    <span>History ({archiveCount})</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen?.(false);
+                      onOpenJournal?.();
+                    }}
+                    className="tb-btn"
+                  >
+                    <BookOpen className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                    <span>Journal</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen?.(false);
+                      onToggleFocus?.();
+                    }}
+                    className="tb-btn"
+                  >
+                    <Timer className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                    <span>{timerStatus?.isRunning ? timerStatus.formatted : 'Focus'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Presets */}

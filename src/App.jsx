@@ -7,6 +7,8 @@ import MobileTrackerView from './components/MobileTrackerView';
 import Toolbar from './components/Toolbar';
 import StatsDrawer from './components/StatsDrawer';
 import MonthArchiveModal from './components/MonthArchiveModal';
+import DailyJournalModal from './components/DailyJournalModal';
+import FocusTimerWidget from './components/FocusTimerWidget';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import {
@@ -41,6 +43,15 @@ export default function App() {
 
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
+  const [isJournalOpen, setIsJournalOpen] = useState(false);
+  const [journalInitialDay, setJournalInitialDay] = useState(1);
+  const [isFocusOpen, setIsFocusOpen] = useState(false);
+  const [timerStatus, setTimerStatus] = useState({
+    isRunning: false,
+    secondsLeft: 25 * 60,
+    mode: 'focus',
+    formatted: '25:00',
+  });
   const [mobileView, setMobileView] = useState('checkin'); // 'checkin' | 'sheet'
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -104,6 +115,28 @@ export default function App() {
   const handleResetZoom = () => {
     setZoomLevel(1);
   };
+
+  const handleOpenJournal = useCallback((day = 1) => {
+    setJournalInitialDay(day);
+    setIsJournalOpen(true);
+  }, []);
+
+  const handleTimerStatusChange = useCallback((info) => {
+    if (info?.requestOpen) {
+      setIsFocusOpen(true);
+      return;
+    }
+    setTimerStatus((prev) => {
+      if (
+        prev.isRunning === info.isRunning &&
+        prev.secondsLeft === info.secondsLeft &&
+        prev.mode === info.mode
+      ) {
+        return prev;
+      }
+      return info;
+    });
+  }, []);
 
   const handleSelectMonthKey = (key) => {
     const target = archive.sheets?.[key];
@@ -210,6 +243,11 @@ export default function App() {
         archiveCount={Object.keys(archive.sheets || {}).length}
         onOpenArchive={() => setIsArchiveOpen(true)}
         onSwitchMonth={handleCreateOrOpenMonth}
+        onOpenJournal={() => handleOpenJournal(Math.min(new Date().getDate(), state.monthType || 31))}
+        journalCount={Object.values(state.dailyNotes || {}).filter((t) => t?.trim()).length}
+        isFocusOpen={isFocusOpen}
+        onToggleFocus={() => setIsFocusOpen((o) => !o)}
+        timerStatus={timerStatus}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -234,6 +272,7 @@ export default function App() {
               colorPalette={prefs.colorPalette || 'classic'}
               archiveCount={Object.keys(archive.sheets || {}).length}
               onOpenArchive={() => setIsArchiveOpen(true)}
+              onOpenJournal={handleOpenJournal}
               onOpenControls={() => setIsMobileMenuOpen(true)}
             />
           </div>
@@ -262,6 +301,7 @@ export default function App() {
               svgRef={svgRef}
               onCellHover={setHoveredCell}
               onNotify={showToast}
+              onOpenJournal={handleOpenJournal}
             />
           </div>
         </div>
@@ -372,6 +412,31 @@ export default function App() {
         onSelectMonthKey={handleSelectMonthKey}
         onCreateOrOpenMonth={handleCreateOrOpenMonth}
         onDeleteMonthKey={handleDeleteMonthKey}
+      />
+
+      {/* Daily Journal & Reflections Modal */}
+      <DailyJournalModal
+        isOpen={isJournalOpen}
+        onClose={() => setIsJournalOpen(false)}
+        initialDay={journalInitialDay}
+        state={state}
+        setState={setState}
+        inkColor={prefs.inkColor}
+        fontStyle={prefs.fontStyle}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
+      />
+
+      {/* Built-in Pomodoro / Focus Timer Widget */}
+      <FocusTimerWidget
+        isOpen={isFocusOpen}
+        onClose={() => setIsFocusOpen(false)}
+        state={state}
+        setState={setState}
+        soundEnabled={prefs.soundEnabled}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onNotify={showToast}
+        onTimerStatusChange={handleTimerStatusChange}
       />
     </div>
   );
