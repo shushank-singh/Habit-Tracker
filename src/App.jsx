@@ -9,11 +9,17 @@ import MonthArchiveModal from './components/MonthArchiveModal';
 import DailyJournalModal from './components/DailyJournalModal';
 import FocusTimerWidget from './components/FocusTimerWidget';
 import MonthlyRecapModal from './components/MonthlyRecapModal';
+import RemindersModal from './components/RemindersModal';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { evaluateMilestoneBadges } from './utils/gamification';
 import { playCelebrationSound } from './utils/audio';
 import { getPalette } from './utils/themes';
+import {
+  loadReminderSettings,
+  saveReminderSettings,
+  showHabitNotification,
+} from './utils/reminders';
 import confetti from 'canvas-confetti';
 import {
   loadArchiveStore,
@@ -52,9 +58,15 @@ export default function App() {
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const [isStoryOpen, setIsStoryOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [isJournalOpen, setIsJournalOpen] = useState(false);
   const [journalInitialDay, setJournalInitialDay] = useState(1);
   const [isFocusOpen, setIsFocusOpen] = useState(false);
+  const [reminders, setReminders] = useState(() => loadReminderSettings());
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
   const [timerStatus, setTimerStatus] = useState({
     isRunning: false,
     secondsLeft: 25 * 60,
@@ -104,6 +116,71 @@ export default function App() {
   useEffect(() => {
     document.body.dataset.deskTheme = prefs.deskTheme || 'light';
   }, [prefs.deskTheme]);
+
+  useEffect(() => {
+    saveReminderSettings(reminders);
+  }, [reminders]);
+
+  // Track online/offline status & PWA beforeinstallprompt
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      showToast({ text: 'Back online' });
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      showToast({ text: 'Offline mode — your changes are saved locally' });
+    };
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const handleInstalled = () => {
+      setInstallPromptEvent(null);
+      showToast({ text: 'Habit Tracker installed as an App!' });
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
+
+  // Check daily browser reminder schedule every 30s
+  useEffect(() => {
+    if (!reminders.enabled) return;
+
+    const checkReminder = async () => {
+      const now = new Date();
+      const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      if (reminders.lastSentDate === todayKey) return;
+
+      const [targetH, targetM] = (reminders.time || '20:30').split(':').map(Number);
+      const nowMins = now.getHours() * 60 + now.getMinutes();
+      const targetMins = (targetH || 0) * 60 + (targetM || 0);
+
+      if (nowMins >= targetMins) {
+        const sent = await showHabitNotification({
+          title: 'Habit Tracker Reminder',
+          body: reminders.message || 'Time to fill your Habit Tracker wheel! 🎯',
+        });
+        setReminders((prev) => ({ ...prev, lastSentDate: todayKey }));
+        if (sent) {
+          showToast({ text: reminders.message || 'Daily Habit Reminder!' });
+        }
+      }
+    };
+
+    checkReminder();
+    const intervalId = setInterval(checkReminder, 30000);
+    return () => clearInterval(intervalId);
+  }, [reminders.enabled, reminders.time, reminders.message, reminders.lastSentDate]);
 
   // Detect newly unlocked Milestone Badges without spamming on initial load/month switch
   useEffect(() => {
@@ -161,6 +238,17 @@ export default function App() {
 
   const handleResetZoom = () => {
     setZoomLevel(1);
+  };
+
+  const handleInstallApp = async () => {
+    if (!installPromptEvent) return false;
+    installPromptEvent.prompt();
+    const choice = await installPromptEvent.userChoice;
+    if (choice?.outcome === 'accepted') {
+      setInstallPromptEvent(null);
+      return true;
+    }
+    return false;
   };
 
   const handleOpenJournal = useCallback((day = 1) => {
@@ -348,6 +436,11 @@ export default function App() {
         onExportBackup={handleExportBackup}
         onRestoreBackup={handleRestoreBackup}
         onOpenStory={() => setIsStoryOpen(true)}
+        onOpenReminders={() => setIsRemindersOpen(true)}
+        remindersEnabled={reminders.enabled}
+        isOnline={isOnline}
+        canInstall={Boolean(installPromptEvent)}
+        onInstallApp={handleInstallApp}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -513,6 +606,19 @@ export default function App() {
         inkColor={prefs.inkColor}
         fontStyle={prefs.fontStyle}
         deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onNotify={showToast}
+      />
+
+      {/* PWA App Install & Browser Reminders Modal */}
+      <RemindersModal
+        isOpen={isRemindersOpen}
+        onClose={() => setIsRemindersOpen(false)}
+        reminders={reminders}
+        setReminders={setReminders}
+        isOnline={isOnline}
+        canInstall={Boolean(installPromptEvent)}
+        onInstallApp={handleInstallApp}
         colorPalette={prefs.colorPalette || 'classic'}
         onNotify={showToast}
       />

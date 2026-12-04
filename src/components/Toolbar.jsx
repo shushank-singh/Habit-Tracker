@@ -77,6 +77,11 @@ export default function Toolbar({
   onExportBackup,
   onRestoreBackup,
   onOpenStory,
+  onOpenReminders,
+  remindersEnabled = false,
+  isOnline = true,
+  canInstall = false,
+  onInstallApp,
   onOpenStats,
   onNotify,
   svgRef,
@@ -508,6 +513,27 @@ export default function Toolbar({
                 <span>Story</span>
               </button>
 
+              <button
+                onClick={onOpenReminders}
+                className={`tb-btn ${remindersEnabled ? 'is-active-pill' : ''}`}
+                title={isOnline ? 'Install App (PWA) & Daily Reminders' : 'Offline Mode · App & Reminders'}
+              >
+                <span aria-hidden="true">{isOnline ? '🔔' : '⚡'}</span>
+                <span>{canInstall ? 'App' : 'Remind'}</span>
+                {remindersEnabled && <span className="tb-remind-dot" />}
+              </button>
+
+              {canInstall && (
+                <button
+                  onClick={onInstallApp}
+                  className="tb-btn tb-install-btn"
+                  title="Install Habit Tracker as Desktop/Mobile App"
+                >
+                  <span aria-hidden="true">📲</span>
+                  <span>Install</span>
+                </button>
+              )}
+
               <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
                 <span aria-hidden="true">📊</span>
                 <span>Stats</span>
@@ -635,6 +661,19 @@ export default function Toolbar({
             <span aria-hidden="true">📸</span>
             <span>Story</span>
           </button>
+          <button
+            onClick={onOpenReminders}
+            className={`tb-btn ${remindersEnabled ? 'is-active-pill' : ''}`}
+          >
+            <span aria-hidden="true">{isOnline ? '🔔' : '⚡'}</span>
+            <span>Remind</span>
+          </button>
+          {canInstall && (
+            <button onClick={onInstallApp} className="tb-btn tb-install-btn">
+              <span aria-hidden="true">📲</span>
+              <span>Install</span>
+            </button>
+          )}
           <button onClick={onOpenStats} className="tb-btn">
             <span aria-hidden="true">📊</span>
             <span>Stats</span>
@@ -917,6 +956,16 @@ export default function Toolbar({
                   >
                     <Timer className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
                     <span>{timerStatus?.isRunning ? timerStatus.formatted : 'Focus'}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen?.(false);
+                      onOpenReminders?.();
+                    }}
+                    className="tb-btn"
+                  >
+                    <span aria-hidden="true">📲</span>
+                    <span>App / Remind</span>
                   </button>
                 </div>
               </div>

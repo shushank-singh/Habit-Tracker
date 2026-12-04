@@ -1,0 +1,26 @@
+{
+  "name": "Aesthetic Habit Tracker — Interactive A4 Wheel",
+  "short_name": "Habit Tracker",
+  "description": "Interactive A4 habit tracker wheel with daily moods, journal notes, focus timer, and offline support.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#efece6",
+  "theme_color": "#1D9589",
+  "categories": ["productivity", "lifestyle"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
