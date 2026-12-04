@@ -76,14 +76,12 @@ export function loadSavedHabitState(fallbackState) {
     const moods =
       parsed.moods && typeof parsed.moods === 'object' && !Array.isArray(parsed.moods)
         ? parsed.moods
-        : fallbackState.moods || {};
-    const stickers = Array.isArray(parsed.stickers)
-      ? parsed.stickers
-      : fallbackState.stickers || [];
+        : {};
+    const stickers = Array.isArray(parsed.stickers) ? parsed.stickers : [];
     const dailyNotes =
       parsed.dailyNotes && typeof parsed.dailyNotes === 'object' && !Array.isArray(parsed.dailyNotes)
         ? parsed.dailyNotes
-        : fallbackState.dailyNotes || {};
+        : {};
 
     return {
       ...fallbackState,
