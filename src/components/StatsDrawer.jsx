@@ -10,9 +10,11 @@ import {
   Target,
   Zap,
   RefreshCw,
+  History,
 } from 'lucide-react';
 import { STATUS_COLORS, getCheckStatus } from '../utils/habitStatus';
 import { MOOD_OPTIONS, getPalette } from '../utils/themes';
+import { getSortedArchiveEntries } from '../utils/archive';
 
 const STUDY_QUOTES = [
   {
@@ -66,6 +68,8 @@ export default function StatsDrawer({
   isOpen,
   onClose,
   state,
+  archive,
+  onSelectMonthKey,
   deskTheme = 'light',
   colorPalette = 'classic',
 }) {
@@ -225,6 +229,7 @@ export default function StatsDrawer({
   }));
   const totalLoggedMoods = moodCounts.reduce((sum, m) => sum + m.count, 0);
 
+  const archiveTimeline = getSortedArchiveEntries(archive?.sheets).reverse();
   const activeHoverDay = hoveredDay ? dailySeries[hoveredDay - 1] : null;
 
   return (
@@ -241,7 +246,7 @@ export default function StatsDrawer({
             </span>
             <div>
               <h2 className="stats-title font-serif italic">
-                {state.month || 'Monthly'} Study Analytics
+                {state.month || 'Monthly'} {state.year || ''} Study Analytics
               </h2>
             </div>
           </div>
@@ -626,6 +631,60 @@ export default function StatsDrawer({
               </>
             )}
           </div>
+
+          {/* Multi-Month History & Comparison */}
+          {archiveTimeline.length > 0 && (
+            <div className="stats-chart-card">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="stats-section-title" style={{ marginBottom: 0 }}>
+                  <History className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                  <span>Multi-Month History ({archiveTimeline.length})</span>
+                </h3>
+                <span className="stats-chain-hint">Click to switch</span>
+              </div>
+              <div className="stats-history-list">
+                {archiveTimeline.map(({ key, sheet, summary }) => {
+                  const isCurrent = key === archive?.activeKey;
+                  const shortMonth = (sheet.month || 'Custom').slice(0, 3);
+                  return (
+                    <button
+                      key={`stat-hist-${key}`}
+                      type="button"
+                      onClick={() => {
+                        onSelectMonthKey?.(key);
+                        onClose();
+                      }}
+                      className={`stats-history-row ${isCurrent ? 'is-current' : ''}`}
+                      style={
+                        isCurrent
+                          ? { borderColor: activePalette.themeColors.tealBanner }
+                          : undefined
+                      }
+                    >
+                      <span className="stats-history-label">
+                        {shortMonth} {String(sheet.year || '').slice(-2)}
+                      </span>
+                      <div className="stats-history-track">
+                        <div
+                          className="stats-history-fill"
+                          style={{
+                            width: `${summary.completionPct}%`,
+                            backgroundColor: isCurrent
+                              ? activePalette.themeColors.tealBanner
+                              : activePalette.themeColors.goldBanner,
+                          }}
+                        />
+                      </div>
+                      <span className="stats-history-pct">
+                        {summary.topMood ? `${summary.topMood.emoji} ` : ''}
+                        {summary.completionPct}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Mood Vibe Check Summary */}
           <div className="stats-chart-card">

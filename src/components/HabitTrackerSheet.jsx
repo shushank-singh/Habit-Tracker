@@ -34,6 +34,7 @@ export const THEME_COLORS = {
 // Sample initial data (31-day month so the default wheel shows 1..31 like Habit_Tracker_A3.pdf)
 export const SAMPLE_INITIAL_STATE = {
   month: 'March',
+  year: new Date().getFullYear(),
   monthType: 31,
   dailyHabits: [
     { id: 1, num: '1', name: 'Morning Stretch / Pilates' },
@@ -101,6 +102,7 @@ export const SAMPLE_INITIAL_STATE = {
 
 export const BLANK_INITIAL_STATE = {
   month: '',
+  year: new Date().getFullYear(),
   monthType: 31,
   dailyHabits: Array.from({ length: 10 }, (_, idx) => ({
     id: idx + 1,

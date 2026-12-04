@@ -19,6 +19,7 @@ import {
   Palette,
   SmilePlus,
   Trash2,
+  History,
 } from 'lucide-react';
 import { exportToPNG, exportToSVG } from '../utils/export';
 import { getCheckStatus } from '../utils/habitStatus';
@@ -68,6 +69,9 @@ export default function Toolbar({
   setDeskTheme,
   colorPalette,
   setColorPalette,
+  archiveCount = 1,
+  onOpenArchive,
+  onSwitchMonth,
   onOpenStats,
   onNotify,
   svgRef,
@@ -121,11 +125,19 @@ export default function Toolbar({
   const handleMonthChange = (e) => {
     const selected = MONTHS.find((m) => m.name === e.target.value);
     if (selected) {
-      setState({
-        ...state,
-        month: selected.name,
-        monthType: selected.days,
-      });
+      if (onSwitchMonth) {
+        onSwitchMonth({
+          monthName: selected.name,
+          year: state.year || new Date().getFullYear(),
+          carryOver: true,
+        });
+      } else {
+        setState({
+          ...state,
+          month: selected.name,
+          monthType: selected.days,
+        });
+      }
     }
   };
 
@@ -162,7 +174,10 @@ export default function Toolbar({
 
   const loadSample = () => {
     const prevState = state;
-    setState(SAMPLE_INITIAL_STATE);
+    setState({
+      ...SAMPLE_INITIAL_STATE,
+      year: state.year || SAMPLE_INITIAL_STATE.year,
+    });
     setIsMobileMenuOpen?.(false);
     onNotify?.({
       text: 'Sample habits loaded',
@@ -175,6 +190,7 @@ export default function Toolbar({
     setState({
       ...BLANK_INITIAL_STATE,
       month: state.month,
+      year: state.year || BLANK_INITIAL_STATE.year,
       monthType: state.monthType,
     });
     setIsMobileMenuOpen?.(false);
@@ -497,6 +513,18 @@ export default function Toolbar({
               )}
             </div>
 
+            <button
+              onClick={onOpenArchive}
+              className="tb-btn"
+              title="Multi-Month Archive & History"
+            >
+              <History className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
+              <span className="tb-vibes-label">Archive</span>
+              {archiveCount > 1 && (
+                <span className="tb-arch-count">{archiveCount}</span>
+              )}
+            </button>
+
             <button onClick={onOpenStats} className="tb-btn tb-stats-btn" title="View Stats & Streaks">
               <BarChart2 className="w-3.5 h-3.5 shrink-0" style={{ color: activePalette.themeColors.tealBanner }} />
               <span className="tb-stats-label-full">Stats & Streaks</span>
@@ -709,6 +737,21 @@ export default function Toolbar({
                     )}
                   </button>
                 </div>
+              </div>
+
+              {/* Archive & Presets */}
+              <div className="mob-sheet-row">
+                <span className="mob-sheet-label">Month Archive</span>
+                <button
+                  onClick={() => {
+                    setIsMobileMenuOpen?.(false);
+                    onOpenArchive?.();
+                  }}
+                  className="tb-btn"
+                >
+                  <History className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                  <span>History ({archiveCount})</span>
+                </button>
               </div>
 
               {/* Presets */}

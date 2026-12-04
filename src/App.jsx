@@ -1,15 +1,26 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import HabitTrackerSheet, {
   SAMPLE_INITIAL_STATE,
+  BLANK_INITIAL_STATE,
 } from './components/HabitTrackerSheet';
 import MobileTrackerView from './components/MobileTrackerView';
 import Toolbar from './components/Toolbar';
 import StatsDrawer from './components/StatsDrawer';
+import MonthArchiveModal from './components/MonthArchiveModal';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw } from 'lucide-react';
-import { STORAGE_KEY, PREFS_KEY, loadSavedHabitState } from './utils/habitStatus';
+import { PREFS_KEY } from './utils/habitStatus';
+import {
+  loadArchiveStore,
+  saveArchiveStore,
+  createMonthSheet,
+  makeArchiveKey,
+  parseMonthIndex,
+  getDaysForMonth,
+} from './utils/archive';
 
 export default function App() {
-  const [state, setState] = useState(() => loadSavedHabitState(SAMPLE_INITIAL_STATE));
+  const [archive, setArchive] = useState(() => loadArchiveStore(SAMPLE_INITIAL_STATE));
+  const state = archive.sheets[archive.activeKey] || SAMPLE_INITIAL_STATE;
 
   const [prefs, setPrefs] = useState(() => {
     const defaults = {
@@ -29,6 +40,7 @@ export default function App() {
   });
 
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const [mobileView, setMobileView] = useState('checkin'); // 'checkin' | 'sheet'
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -39,12 +51,25 @@ export default function App() {
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn('Failed to save to localStorage:', e);
-    }
-  }, [state]);
+    saveArchiveStore(archive);
+  }, [archive]);
+
+  const setState = useCallback((updater) => {
+    setArchive((prevArchive) => {
+      const currSheet = prevArchive.sheets[prevArchive.activeKey] || SAMPLE_INITIAL_STATE;
+      const nextSheet = typeof updater === 'function' ? updater(currSheet) : updater;
+      return {
+        ...prevArchive,
+        sheets: {
+          ...prevArchive.sheets,
+          [prevArchive.activeKey]: {
+            ...nextSheet,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+    });
+  }, []);
 
   useEffect(() => {
     try {
@@ -80,6 +105,92 @@ export default function App() {
     setZoomLevel(1);
   };
 
+  const handleSelectMonthKey = (key) => {
+    const target = archive.sheets?.[key];
+    if (!target) return;
+    setArchive((prev) => ({ ...prev, activeKey: key }));
+    showToast({
+      text: `Opened ${target.month || 'Custom'} ${target.year || ''}`.trim(),
+    });
+  };
+
+  const handleCreateOrOpenMonth = ({ monthName, year, monthType, carryOver = true }) => {
+    const safeYear = Number(year) || state.year || new Date().getFullYear();
+    const targetKey = makeArchiveKey(safeYear, parseMonthIndex(monthName));
+    const existing = archive.sheets?.[targetKey];
+
+    if (existing) {
+      setArchive((prev) => ({ ...prev, activeKey: targetKey }));
+      showToast({
+        text: `Loaded ${existing.month} ${existing.year || safeYear} from archive`,
+      });
+      return;
+    }
+
+    const prevKey = archive.activeKey;
+    const newSheet = createMonthSheet({
+      monthName,
+      year: safeYear,
+      monthType: monthType || getDaysForMonth(monthName, safeYear),
+      carryOverFrom: carryOver ? state : null,
+      blankTemplate: BLANK_INITIAL_STATE,
+    });
+
+    setArchive((prev) => ({
+      activeKey: targetKey,
+      sheets: {
+        ...prev.sheets,
+        [targetKey]: newSheet,
+      },
+    }));
+
+    showToast({
+      text: carryOver
+        ? `Started ${monthName} ${safeYear} (habits carried over)`
+        : `Created blank ${monthName} ${safeYear} sheet`,
+      undo: () =>
+        setArchive((prev) => {
+          const nextSheets = { ...prev.sheets };
+          delete nextSheets[targetKey];
+          return {
+            activeKey: nextSheets[prevKey] ? prevKey : Object.keys(nextSheets)[0],
+            sheets: nextSheets,
+          };
+        }),
+    });
+  };
+
+  const handleDeleteMonthKey = (key) => {
+    const keys = Object.keys(archive.sheets || {});
+    if (keys.length <= 1) return;
+    const removedSheet = archive.sheets[key];
+    const prevActiveKey = archive.activeKey;
+    if (!removedSheet) return;
+
+    setArchive((prev) => {
+      const nextSheets = { ...prev.sheets };
+      delete nextSheets[key];
+      const nextKeys = Object.keys(nextSheets).sort((a, b) => b.localeCompare(a));
+      const nextActive = prev.activeKey === key ? nextKeys[0] : prev.activeKey;
+      return {
+        activeKey: nextActive,
+        sheets: nextSheets,
+      };
+    });
+
+    showToast({
+      text: `Removed ${removedSheet.month} ${removedSheet.year || ''} from archive`,
+      undo: () =>
+        setArchive((prev) => ({
+          activeKey: prevActiveKey === key ? key : prev.activeKey,
+          sheets: {
+            ...prev.sheets,
+            [key]: removedSheet,
+          },
+        })),
+    });
+  };
+
   return (
     <div className="app-shell" data-desk-theme={prefs.deskTheme || 'light'}>
       {/* Top Studio Navigation & Controls */}
@@ -96,6 +207,9 @@ export default function App() {
         setDeskTheme={setDeskTheme}
         colorPalette={prefs.colorPalette || 'classic'}
         setColorPalette={setColorPalette}
+        archiveCount={Object.keys(archive.sheets || {}).length}
+        onOpenArchive={() => setIsArchiveOpen(true)}
+        onSwitchMonth={handleCreateOrOpenMonth}
         onOpenStats={() => setIsStatsOpen(true)}
         onNotify={showToast}
         svgRef={svgRef}
@@ -118,6 +232,8 @@ export default function App() {
               soundEnabled={prefs.soundEnabled}
               deskTheme={prefs.deskTheme || 'light'}
               colorPalette={prefs.colorPalette || 'classic'}
+              archiveCount={Object.keys(archive.sheets || {}).length}
+              onOpenArchive={() => setIsArchiveOpen(true)}
               onOpenControls={() => setIsMobileMenuOpen(true)}
             />
           </div>
@@ -241,8 +357,21 @@ export default function App() {
         isOpen={isStatsOpen}
         onClose={() => setIsStatsOpen(false)}
         state={state}
+        archive={archive}
+        onSelectMonthKey={handleSelectMonthKey}
         deskTheme={prefs.deskTheme || 'light'}
         colorPalette={prefs.colorPalette || 'classic'}
+      />
+
+      {/* Multi-Month Archive Modal */}
+      <MonthArchiveModal
+        isOpen={isArchiveOpen}
+        onClose={() => setIsArchiveOpen(false)}
+        archive={archive}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onSelectMonthKey={handleSelectMonthKey}
+        onCreateOrOpenMonth={handleCreateOrOpenMonth}
+        onDeleteMonthKey={handleDeleteMonthKey}
       />
     </div>
   );

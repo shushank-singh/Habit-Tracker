@@ -6,6 +6,7 @@ import {
   X,
   Plus,
   Sparkles,
+  History,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
@@ -29,6 +30,8 @@ export default function MobileTrackerView({
   soundEnabled,
   deskTheme = 'light',
   colorPalette = 'classic',
+  archiveCount = 1,
+  onOpenArchive,
   onOpenControls,
 }) {
   const totalDays = state.monthType || 31;
@@ -169,20 +172,32 @@ export default function MobileTrackerView({
       >
         <div className="mob-hero-top">
           <div>
-            <button onClick={onOpenControls} className="mob-month-chip">
-              <span className="font-serif italic mob-month-name">
-                {state.month || 'Select Month'}
-              </span>
-              <span
-                className="mob-month-days"
-                style={{
-                  color: paletteTheme.tealBanner,
-                  backgroundColor: `${paletteTheme.tealBanner}18`,
-                }}
-              >
-                {totalDays} days
-              </span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button onClick={onOpenControls} className="mob-month-chip">
+                <span className="font-serif italic mob-month-name">
+                  {state.month || 'Select Month'} {state.year || ''}
+                </span>
+                <span
+                  className="mob-month-days"
+                  style={{
+                    color: paletteTheme.tealBanner,
+                    backgroundColor: `${paletteTheme.tealBanner}18`,
+                  }}
+                >
+                  {totalDays}d
+                </span>
+              </button>
+              {onOpenArchive && (
+                <button
+                  onClick={onOpenArchive}
+                  className="mob-archive-pill"
+                  title="Open Multi-Month Archive"
+                >
+                  <History className="w-3 h-3" style={{ color: paletteTheme.tealBanner }} />
+                  <span>{archiveCount > 1 ? `${archiveCount}m` : 'History'}</span>
+                </button>
+              )}
+            </div>
             <p className="mob-day-subtitle">
               {namedDailyIndices.length > 0
                 ? `${dayCheckedCount} of ${namedDailyIndices.length} completed on Day ${selectedDay}`
