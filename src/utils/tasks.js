@@ -1,5 +1,20 @@
+import { formatLocalDateKey } from './dateTime';
+
 export const TASKS_LOCAL_KEY = 'habit_tracker_a3_tasks_v1';
 const LEGACY_TASKS_KEY = 'habit_tracker_azurtask_v1';
+
+function deriveTaskDateKey(task) {
+  if (typeof task?.dateKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(task.dateKey)) {
+    return task.dateKey;
+  }
+  if (task?.createdAt) {
+    const parsed = new Date(task.createdAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return formatLocalDateKey(parsed);
+    }
+  }
+  return formatLocalDateKey(new Date());
+}
 
 export function loadLocalTasks() {
   try {
@@ -9,6 +24,7 @@ export function loadLocalTasks() {
     if (!Array.isArray(parsed)) return [];
     return parsed.map((t) => ({
       ...t,
+      dateKey: deriveTaskDateKey(t),
       habitIdx:
         typeof t.habitIdx === 'number' && t.habitIdx >= 0 && t.habitIdx < 10
           ? t.habitIdx
@@ -30,11 +46,12 @@ export function saveLocalTasks(tasks) {
 export function exportTasksToCSV(tasks, dailyHabits = []) {
   const escape = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
   const rows = [
-    ['Title', 'Habit', 'Completed', 'Important', 'MyDay', 'DueDate', 'CreatedAt'].join(','),
+    ['Date', 'Title', 'Habit', 'Completed', 'Important', 'MyDay', 'DueDate', 'CreatedAt'].join(','),
     ...(tasks || []).map((t) => {
       const habitName =
         typeof t.habitIdx === 'number' ? dailyHabits[t.habitIdx]?.name || '' : '';
       return [
+        escape(t.dateKey || ''),
         escape(t.title),
         escape(habitName),
         t.completed ? 'true' : 'false',

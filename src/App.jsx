@@ -21,6 +21,7 @@ import { loadLocalTasks, saveLocalTasks } from './utils/tasks';
 import {
   useLiveClock,
   getTodayParts,
+  getSheetDayDateKey,
   isSheetCurrentMonth,
   getEffectiveDayForSheet,
   formatSheetDayLabel,
@@ -474,7 +475,11 @@ export default function App() {
         onRestoreBackup={handleRestoreBackup}
         onOpenStory={() => setIsStoryOpen(true)}
         onOpenTasks={() => setIsTasksOpen(true)}
-        pendingTasksCount={tasks.filter((t) => !t.completed).length}
+        pendingTasksCount={tasks.filter(
+          (t) =>
+            (t.dateKey || todayInfo.dateKey) ===
+              getSheetDayDateKey(state, effectiveTodayDay, todayDate) && !t.completed
+        ).length}
         onOpenReminders={() => setIsRemindersOpen(true)}
         remindersEnabled={reminders.enabled}
         isOnline={isOnline}

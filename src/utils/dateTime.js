@@ -79,6 +79,15 @@ export function getEffectiveDayForSheet(sheet, date = new Date()) {
   return 1;
 }
 
+export function getSheetDayDateKey(sheet, day, fallbackDate = new Date()) {
+  const safeYear = Number(sheet?.year) || fallbackDate.getFullYear();
+  const safeMonthIdx = sheet?.month
+    ? parseMonthIndex(sheet.month)
+    : fallbackDate.getMonth();
+  const safeDay = Math.max(1, Number(day) || 1);
+  return `${safeYear}-${String(safeMonthIdx + 1).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+}
+
 export function formatSheetDayLabel(
   sheet,
   day,

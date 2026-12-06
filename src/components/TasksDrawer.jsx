@@ -19,6 +19,7 @@ import {
   isSheetCurrentMonth,
   getEffectiveDayForSheet,
   getTodayParts,
+  getSheetDayDateKey,
   formatSheetDayLabel,
   formatRelativeTimestamp,
 } from '../utils/dateTime';
@@ -86,16 +87,20 @@ export default function TasksDrawer({
   const trackColors = activePalette.trackColors;
 
   const safeTasks = tasks || [];
-  const myDayTasks = safeTasks.filter((t) => t.myDay);
+  const activeDateKey = getSheetDayDateKey(state, selectedDay, todayDate);
+  const dayTasks = safeTasks.filter(
+    (t) => (t.dateKey || todayInfo.dateKey) === activeDateKey
+  );
+  const myDayTasks = dayTasks.filter((t) => t.myDay);
   const myDayDone = myDayTasks.filter((t) => t.completed).length;
   const momentumPct =
     myDayTasks.length > 0 ? Math.round((myDayDone / myDayTasks.length) * 100) : 0;
 
   const counts = {
-    myday: safeTasks.filter((t) => t.myDay && !t.completed).length,
-    important: safeTasks.filter((t) => t.important && !t.completed).length,
-    all: safeTasks.filter((t) => !t.completed).length,
-    completed: safeTasks.filter((t) => t.completed).length,
+    myday: dayTasks.filter((t) => t.myDay && !t.completed).length,
+    important: dayTasks.filter((t) => t.important && !t.completed).length,
+    all: dayTasks.filter((t) => !t.completed).length,
+    completed: dayTasks.filter((t) => t.completed).length,
   };
 
   const matchesFilter = (t) => {
@@ -112,6 +117,8 @@ export default function TasksDrawer({
       id: `tsk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: clean,
       habitIdx: habitIdx === 'general' || habitIdx === null ? null : Number(habitIdx),
+      dateKey: activeDateKey,
+      day: selectedDay,
       completed: false,
       important,
       myDay: true,
@@ -178,7 +185,7 @@ export default function TasksDrawer({
     setTasks(nextTasks);
     playPenTickSound(soundEnabled);
 
-    // If autoTickHabit is ON and this task belongs to a named habit, check if all My Day sub-tasks for that habit are now done
+    // If autoTickHabit is ON and this task belongs to a named habit, check if all My Day sub-tasks for that habit on this day are now done
     if (
       autoTickHabit &&
       nextDone &&
@@ -186,7 +193,10 @@ export default function TasksDrawer({
       state?.dailyHabits?.[task.habitIdx]?.name?.trim()
     ) {
       const habitMyDay = nextTasks.filter(
-        (t) => t.habitIdx === task.habitIdx && t.myDay
+        (t) =>
+          (t.dateKey || todayInfo.dateKey) === activeDateKey &&
+          t.habitIdx === task.habitIdx &&
+          t.myDay
       );
       if (habitMyDay.length > 0 && habitMyDay.every((t) => t.completed)) {
         markHabitDoneOnWheel(task.habitIdx, true);
@@ -221,7 +231,7 @@ export default function TasksDrawer({
     playPenTickSound(soundEnabled);
   };
 
-  const generalTasks = safeTasks.filter(
+  const generalTasks = dayTasks.filter(
     (t) => (t.habitIdx === null || !state?.dailyHabits?.[t.habitIdx]?.name?.trim()) && matchesFilter(t)
   );
 
@@ -422,10 +432,10 @@ export default function TasksDrawer({
           ) : (
             <div className="habit-task-groups">
               {namedHabits.map((h) => {
-                const habitTasks = safeTasks.filter(
+                const habitTasks = dayTasks.filter(
                   (t) => t.habitIdx === h.idx && matchesFilter(t)
                 );
-                const allHabitMyDay = safeTasks.filter(
+                const allHabitMyDay = dayTasks.filter(
                   (t) => t.habitIdx === h.idx && t.myDay
                 );
                 const doneCount = allHabitMyDay.filter((t) => t.completed).length;
