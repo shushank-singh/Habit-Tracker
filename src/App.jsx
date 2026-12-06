@@ -505,6 +505,7 @@ export default function App() {
             <HabitTrackerSheet
               state={state}
               setState={setState}
+              tasks={tasks}
               inkColor={prefs.inkColor}
               fontStyle={prefs.fontStyle}
               soundEnabled={prefs.soundEnabled}

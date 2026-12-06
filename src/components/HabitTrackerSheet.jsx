@@ -20,6 +20,8 @@ import confetti from 'canvas-confetti';
 import { getDaysForMonth } from '../utils/archive';
 import {
   MONTH_NAMES,
+  formatLocalDateKey,
+  getSheetDayDateKey,
   isSheetCurrentMonth,
   getEffectiveDayForSheet,
   formatSheetDayLabel,
@@ -227,6 +229,7 @@ const DISPLAY_SERIF_FONT =
 export default function HabitTrackerSheet({
   state,
   setState,
+  tasks = [],
   inkColor = '#1d3557',
   fontStyle = 'handwriting',
   soundEnabled = true,
@@ -348,6 +351,24 @@ export default function HabitTrackerSheet({
     const key = `${habitIdx}-${day}`;
     const prevStatus = getCheckStatus(state.checks?.[key]);
     const nextVal = getNextDailyCheckStatus(state.checks?.[key]);
+
+    // Prevent marking habit ✓ if it has incomplete sub-tasks for this day
+    if (nextVal === 'done') {
+      const dateKey = getSheetDayDateKey(state, day, todayDate);
+      const fallbackKey = formatLocalDateKey(todayDate);
+      const dayHabitTasks = (tasks || []).filter(
+        (t) => (t.dateKey || fallbackKey) === dateKey && t.habitIdx === habitIdx
+      );
+      if (dayHabitTasks.length > 0 && !dayHabitTasks.every((t) => t.completed)) {
+        const doneCount = dayHabitTasks.filter((t) => t.completed).length;
+        const habitName = state.dailyHabits?.[habitIdx]?.name?.trim() || `Habit ${habitIdx + 1}`;
+        onNotify?.({
+          text: `Complete all ${doneCount}/${dayHabitTasks.length} tasks for "${habitName}" on Day ${day} first!`,
+        });
+        return;
+      }
+    }
+
     const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);

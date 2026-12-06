@@ -113,10 +113,12 @@ export default function TasksDrawer({
   const addTask = ({ title, habitIdx, important = false }) => {
     const clean = title.trim();
     if (!clean) return;
+    const numericHabitIdx =
+      habitIdx === 'general' || habitIdx === null ? null : Number(habitIdx);
     const item = {
       id: `tsk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: clean,
-      habitIdx: habitIdx === 'general' || habitIdx === null ? null : Number(habitIdx),
+      habitIdx: numericHabitIdx,
       dateKey: activeDateKey,
       day: selectedDay,
       completed: false,
@@ -126,6 +128,15 @@ export default function TasksDrawer({
       createdAt: new Date().toISOString(),
     };
     setTasks([item, ...safeTasks]);
+    if (typeof numericHabitIdx === 'number') {
+      const key = `${numericHabitIdx}-${selectedDay}`;
+      if (getCheckStatus(state?.checks?.[key]) === 'done') {
+        setState({
+          ...state,
+          checks: { ...(state?.checks || {}), [key]: false },
+        });
+      }
+    }
     playPenTickSound(soundEnabled);
   };
 
@@ -185,20 +196,29 @@ export default function TasksDrawer({
     setTasks(nextTasks);
     playPenTickSound(soundEnabled);
 
-    // If autoTickHabit is ON and this task belongs to a named habit, check if all My Day sub-tasks for that habit on this day are now done
+    // Keep wheel checkmark strictly in sync with sub-task completion for this day
     if (
-      autoTickHabit &&
-      nextDone &&
       typeof task.habitIdx === 'number' &&
       state?.dailyHabits?.[task.habitIdx]?.name?.trim()
     ) {
-      const habitMyDay = nextTasks.filter(
+      const habitDayTasks = nextTasks.filter(
         (t) =>
           (t.dateKey || todayInfo.dateKey) === activeDateKey &&
-          t.habitIdx === task.habitIdx &&
-          t.myDay
+          t.habitIdx === task.habitIdx
       );
-      if (habitMyDay.length > 0 && habitMyDay.every((t) => t.completed)) {
+      if (!nextDone) {
+        const key = `${task.habitIdx}-${selectedDay}`;
+        if (getCheckStatus(state?.checks?.[key]) === 'done') {
+          setState({
+            ...state,
+            checks: { ...(state?.checks || {}), [key]: false },
+          });
+        }
+      } else if (
+        autoTickHabit &&
+        habitDayTasks.length > 0 &&
+        habitDayTasks.every((t) => t.completed)
+      ) {
         markHabitDoneOnWheel(task.habitIdx, true);
       }
     }
@@ -224,6 +244,17 @@ export default function TasksDrawer({
   const toggleHabitOnWheel = (habitIdx) => {
     const key = `${habitIdx}-${selectedDay}`;
     const isDone = getCheckStatus(state?.checks?.[key]) === 'done';
+    if (!isDone) {
+      const habitDayTasks = dayTasks.filter((t) => t.habitIdx === habitIdx);
+      if (habitDayTasks.length > 0 && !habitDayTasks.every((t) => t.completed)) {
+        const doneCnt = habitDayTasks.filter((t) => t.completed).length;
+        const hName = state?.dailyHabits?.[habitIdx]?.name?.trim() || `Habit ${habitIdx + 1}`;
+        onNotify?.({
+          text: `Complete all ${doneCnt}/${habitDayTasks.length} tasks for "${hName}" on Day ${selectedDay} first!`,
+        });
+        return;
+      }
+    }
     setState({
       ...state,
       checks: { ...(state?.checks || {}), [key]: isDone ? false : 'done' },
@@ -435,10 +466,9 @@ export default function TasksDrawer({
                 const habitTasks = dayTasks.filter(
                   (t) => t.habitIdx === h.idx && matchesFilter(t)
                 );
-                const allHabitMyDay = dayTasks.filter(
-                  (t) => t.habitIdx === h.idx && t.myDay
-                );
-                const doneCount = allHabitMyDay.filter((t) => t.completed).length;
+                const allHabitDay = dayTasks.filter((t) => t.habitIdx === h.idx);
+                const doneCount = allHabitDay.filter((t) => t.completed).length;
+                const hasPendingTasks = allHabitDay.length > 0 && doneCount < allHabitDay.length;
                 const wheelDone =
                   getCheckStatus(state?.checks?.[`${h.idx}-${selectedDay}`]) === 'done';
 
@@ -461,21 +491,34 @@ export default function TasksDrawer({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {allHabitMyDay.length > 0 && (
+                        {allHabitDay.length > 0 && (
                           <span
                             className="habit-task-frac"
                             style={{ backgroundColor: `${trackColors[h.idx]}80` }}
                           >
-                            {doneCount}/{allHabitMyDay.length}
+                            {doneCount}/{allHabitDay.length}
                           </span>
                         )}
                         <button
                           type="button"
                           onClick={() => toggleHabitOnWheel(h.idx)}
                           className={`habit-wheel-tick-btn ${wheelDone ? 'is-done' : ''}`}
-                          title={`Toggle Day ${selectedDay} check on Habit Wheel`}
+                          style={
+                            !wheelDone && hasPendingTasks
+                              ? { opacity: 0.72 }
+                              : undefined
+                          }
+                          title={
+                            !wheelDone && hasPendingTasks
+                              ? `Complete all ${doneCount}/${allHabitDay.length} tasks first`
+                              : `Toggle Day ${selectedDay} check on Habit Wheel`
+                          }
                         >
-                          {wheelDone ? `✓ Day ${selectedDay}` : `Mark Day ${selectedDay}`}
+                          {wheelDone
+                            ? `✓ Day ${selectedDay}`
+                            : hasPendingTasks
+                            ? `🔒 ${doneCount}/${allHabitDay.length}`
+                            : `Mark Day ${selectedDay}`}
                         </button>
                       </div>
                     </div>
