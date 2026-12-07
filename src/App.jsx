@@ -144,6 +144,64 @@ export default function App() {
     saveLocalTasks(tasks);
   }, [tasks]);
 
+  // Auto-mark past days (dateKey < today) as 'missed' (✕) when a habit still has incomplete sub-tasks
+  useEffect(() => {
+    const todayKey = todayInfo.dateKey;
+    if (!tasks || tasks.length === 0) return;
+
+    const buckets = new Map();
+    tasks.forEach((t) => {
+      if (typeof t.habitIdx !== 'number' || !t.dateKey) return;
+      if (t.dateKey >= todayKey) return;
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.dateKey);
+      if (!match) return;
+      const sheetKey = `${match[1]}-${match[2]}`;
+      const day = Number(match[3]);
+      const bucketKey = `${sheetKey}|${t.habitIdx}|${day}`;
+      const existing = buckets.get(bucketKey) || {
+        sheetKey,
+        habitIdx: t.habitIdx,
+        day,
+        allDone: true,
+      };
+      if (!t.completed) existing.allDone = false;
+      buckets.set(bucketKey, existing);
+    });
+
+    const incompletePast = Array.from(buckets.values()).filter((b) => !b.allDone);
+    if (incompletePast.length === 0) return;
+
+    setArchive((prev) => {
+      let changed = false;
+      const nextSheets = { ...prev.sheets };
+
+      incompletePast.forEach(({ sheetKey, habitIdx, day }) => {
+        const sheet = nextSheets[sheetKey];
+        if (!sheet) return;
+        const maxDays = sheet.monthType || 31;
+        if (day < 1 || day > maxDays) return;
+        const habitName = sheet.dailyHabits?.[habitIdx]?.name?.trim();
+        if (!habitName) return;
+
+        const cellKey = `${habitIdx}-${day}`;
+        const currStatus = getCheckStatus(sheet.checks?.[cellKey]);
+        if (currStatus === null || currStatus === 'done') {
+          nextSheets[sheetKey] = {
+            ...sheet,
+            checks: {
+              ...(sheet.checks || {}),
+              [cellKey]: 'missed',
+            },
+            updatedAt: Date.now(),
+          };
+          changed = true;
+        }
+      });
+
+      return changed ? { ...prev, sheets: nextSheets } : prev;
+    });
+  }, [todayInfo.dateKey, tasks]);
+
   // Track online/offline status & PWA beforeinstallprompt
   useEffect(() => {
     const handleOnline = () => {

@@ -130,10 +130,12 @@ export default function TasksDrawer({
     setTasks([item, ...safeTasks]);
     if (typeof numericHabitIdx === 'number') {
       const key = `${numericHabitIdx}-${selectedDay}`;
-      if (getCheckStatus(state?.checks?.[key]) === 'done') {
+      const currStatus = getCheckStatus(state?.checks?.[key]);
+      const isPastDay = activeDateKey < todayInfo.dateKey;
+      if (currStatus === 'done' || (isPastDay && currStatus === null)) {
         setState({
           ...state,
-          checks: { ...(state?.checks || {}), [key]: false },
+          checks: { ...(state?.checks || {}), [key]: isPastDay ? 'missed' : false },
         });
       }
     }
@@ -208,10 +210,12 @@ export default function TasksDrawer({
       );
       if (!nextDone) {
         const key = `${task.habitIdx}-${selectedDay}`;
-        if (getCheckStatus(state?.checks?.[key]) === 'done') {
+        const currStatus = getCheckStatus(state?.checks?.[key]);
+        const isPastDay = activeDateKey < todayInfo.dateKey;
+        if (currStatus === 'done' || (isPastDay && currStatus === null)) {
           setState({
             ...state,
-            checks: { ...(state?.checks || {}), [key]: false },
+            checks: { ...(state?.checks || {}), [key]: isPastDay ? 'missed' : false },
           });
         }
       } else if (
