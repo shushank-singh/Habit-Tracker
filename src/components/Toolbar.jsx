@@ -260,6 +260,8 @@ export default function Toolbar({
       month: state.month,
       year: state.year || BLANK_INITIAL_STATE.year,
       monthType: state.monthType,
+      createdAt: Date.now(),
+      autoCrossedThroughKey: undefined,
     });
     setIsMobileMenuOpen?.(false);
     onNotify?.({

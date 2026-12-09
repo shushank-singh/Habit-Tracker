@@ -182,6 +182,7 @@ export function createMonthSheet({
       moods: {},
       stickers: [],
       dailyNotes: {},
+      createdAt: Date.now(),
       updatedAt: Date.now(),
     };
   }
@@ -196,6 +197,7 @@ export function createMonthSheet({
     moods: {},
     stickers: [],
     dailyNotes: {},
+    createdAt: Date.now(),
     updatedAt: Date.now(),
   };
 }

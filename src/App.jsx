@@ -21,6 +21,7 @@ import { loadLocalTasks, saveLocalTasks } from './utils/tasks';
 import {
   useLiveClock,
   getTodayParts,
+  formatLocalDateKey,
   getSheetDayDateKey,
   isSheetCurrentMonth,
   getEffectiveDayForSheet,
@@ -111,12 +112,15 @@ export default function App() {
     setArchive((prevArchive) => {
       const currSheet = prevArchive.sheets[prevArchive.activeKey] || SAMPLE_INITIAL_STATE;
       const nextSheet = typeof updater === 'function' ? updater(currSheet) : updater;
+      const isExplicitSample =
+        typeof updater === 'object' && updater !== null && updater.isSample === true;
       return {
         ...prevArchive,
         sheets: {
           ...prevArchive.sheets,
           [prevArchive.activeKey]: {
             ...nextSheet,
+            isSample: isExplicitSample,
             updatedAt: Date.now(),
           },
         },
@@ -144,38 +148,46 @@ export default function App() {
     saveLocalTasks(tasks);
   }, [tasks]);
 
-  // Auto-mark past days (dateKey < today) as 'missed' (✕) when a habit still has incomplete sub-tasks
+  // Auto-mark past days as 'missed' (✕) when a day ends with incomplete habits or sub-tasks
   useEffect(() => {
     const todayKey = todayInfo.dateKey;
-    if (!tasks || tasks.length === 0) return;
+    const yesterday = new Date(todayDate);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = formatLocalDateKey(yesterday);
+    const currentMonthKey = makeArchiveKey(todayDate.getFullYear(), todayDate.getMonth());
 
-    const buckets = new Map();
-    tasks.forEach((t) => {
-      if (typeof t.habitIdx !== 'number' || !t.dateKey) return;
-      if (t.dateKey >= todayKey) return;
+    // 1. Collect any past-day (sheetKey, habitIdx, day) with incomplete sub-tasks in TasksDrawer
+    const taskBuckets = new Map();
+    const earliestTaskDayBySheet = new Map();
+    (tasks || []).forEach((t) => {
+      if (!t.dateKey || t.dateKey >= todayKey) return;
       const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.dateKey);
       if (!match) return;
       const sheetKey = `${match[1]}-${match[2]}`;
       const day = Number(match[3]);
+      const prevMin = earliestTaskDayBySheet.get(sheetKey);
+      if (!prevMin || day < prevMin) earliestTaskDayBySheet.set(sheetKey, day);
+
+      if (typeof t.habitIdx !== 'number') return;
       const bucketKey = `${sheetKey}|${t.habitIdx}|${day}`;
-      const existing = buckets.get(bucketKey) || {
+      const existing = taskBuckets.get(bucketKey) || {
         sheetKey,
         habitIdx: t.habitIdx,
         day,
         allDone: true,
       };
       if (!t.completed) existing.allDone = false;
-      buckets.set(bucketKey, existing);
+      taskBuckets.set(bucketKey, existing);
     });
 
-    const incompletePast = Array.from(buckets.values()).filter((b) => !b.allDone);
-    if (incompletePast.length === 0) return;
+    const incompletePastTasks = Array.from(taskBuckets.values()).filter((b) => !b.allDone);
 
     setArchive((prev) => {
       let changed = false;
       const nextSheets = { ...prev.sheets };
 
-      incompletePast.forEach(({ sheetKey, habitIdx, day }) => {
+      // 1a. Mark incomplete sub-task past habits as 'missed' (✕)
+      incompletePastTasks.forEach(({ sheetKey, habitIdx, day }) => {
         const sheet = nextSheets[sheetKey];
         if (!sheet) return;
         const maxDays = sheet.monthType || 31;
@@ -196,6 +208,95 @@ export default function App() {
           };
           changed = true;
         }
+      });
+
+      // 2. When a day ends, mark all unmarked (null) named daily habits as 'missed' (✕)
+      Object.entries(nextSheets).forEach(([sheetKey, sheet]) => {
+        if (!sheet || sheet.isSample) return;
+        if (sheetKey > currentMonthKey) return;
+
+        const maxDays = sheet.monthType || 31;
+        const maxDayToCross =
+          sheetKey === currentMonthKey
+            ? Math.min(todayDate.getDate() - 1, maxDays)
+            : maxDays;
+        if (maxDayToCross < 1) return;
+
+        const targetThroughKey =
+          sheetKey === currentMonthKey
+            ? yesterdayKey
+            : `${sheetKey}-${String(maxDayToCross).padStart(2, '0')}`;
+
+        if (sheet.autoCrossedThroughKey && sheet.autoCrossedThroughKey >= targetThroughKey) {
+          return;
+        }
+
+        const namedHabitIndices = (sheet.dailyHabits || [])
+          .map((h, idx) => (h.name?.trim() ? idx : null))
+          .filter((idx) => idx !== null);
+        if (namedHabitIndices.length === 0) return;
+
+        // Find the earliest day the user interacted with this sheet
+        let firstLoggedDay = earliestTaskDayBySheet.get(sheetKey) || null;
+        Object.entries(sheet.checks || {}).forEach(([cKey, val]) => {
+          if (getCheckStatus(val) === null) return;
+          const d = Number(cKey.split('-')[1]);
+          if (d >= 1 && d <= maxDayToCross && (!firstLoggedDay || d < firstLoggedDay)) {
+            firstLoggedDay = d;
+          }
+        });
+        [sheet.moods, sheet.dailyNotes].forEach((mapObj) => {
+          Object.entries(mapObj || {}).forEach(([dKey, val]) => {
+            if (!val) return;
+            const d = Number(dKey);
+            if (d >= 1 && d <= maxDayToCross && (!firstLoggedDay || d < firstLoggedDay)) {
+              firstLoggedDay = d;
+            }
+          });
+        });
+
+        let createdDay = null;
+        if (sheet.createdAt) {
+          const createdKey = formatLocalDateKey(new Date(sheet.createdAt));
+          if (createdKey.startsWith(`${sheetKey}-`)) {
+            const cDay = Number(createdKey.slice(8, 10));
+            if (cDay >= 1 && cDay <= maxDayToCross) createdDay = cDay;
+          }
+        }
+
+        const startDay = firstLoggedDay
+          ? Math.min(firstLoggedDay, createdDay ?? firstLoggedDay)
+          : createdDay;
+        if (!startDay || startDay > maxDayToCross) return;
+
+        let prevCrossedDay = 0;
+        if (
+          sheet.autoCrossedThroughKey &&
+          sheet.autoCrossedThroughKey.startsWith(`${sheetKey}-`)
+        ) {
+          prevCrossedDay = Number(sheet.autoCrossedThroughKey.slice(8, 10)) || 0;
+        }
+        const scanFrom = Math.max(startDay, prevCrossedDay + 1);
+
+        let sheetChecksChanged = false;
+        const nextChecks = { ...(sheet.checks || {}) };
+        for (let d = scanFrom; d <= maxDayToCross; d++) {
+          namedHabitIndices.forEach((hIdx) => {
+            const cellKey = `${hIdx}-${d}`;
+            if (getCheckStatus(nextChecks[cellKey]) === null) {
+              nextChecks[cellKey] = 'missed';
+              sheetChecksChanged = true;
+            }
+          });
+        }
+
+        nextSheets[sheetKey] = {
+          ...sheet,
+          checks: sheetChecksChanged ? nextChecks : sheet.checks,
+          autoCrossedThroughKey: targetThroughKey,
+          ...(sheetChecksChanged ? { updatedAt: Date.now() } : {}),
+        };
+        changed = true;
       });
 
       return changed ? { ...prev, sheets: nextSheets } : prev;

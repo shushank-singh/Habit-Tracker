@@ -144,6 +144,7 @@ export function buildSampleInitialState(date = new Date()) {
       { id: 'sample-stk-2', emoji: '✨', x: 1185, y: 842, scale: 1, rotation: -10 },
     ],
     dailyNotes,
+    isSample: true,
   };
 }
 
