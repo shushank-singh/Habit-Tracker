@@ -12,6 +12,7 @@ import MonthlyRecapModal from './components/MonthlyRecapModal';
 import RemindersModal from './components/RemindersModal';
 import TasksDrawer from './components/TasksDrawer';
 import AccountSyncModal from './components/AccountSyncModal';
+import AICoachModal from './components/AICoachModal';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { getCheckStatus } from './utils/habitStatus';
@@ -84,6 +85,7 @@ export default function App() {
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [isCoachOpen, setIsCoachOpen] = useState(false);
   const [cloudUser, setCloudUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
   const [syncError, setSyncError] = useState('');
@@ -747,6 +749,7 @@ export default function App() {
         onOpenReminders={() => setIsRemindersOpen(true)}
         remindersEnabled={reminders.enabled}
         onOpenSync={() => setIsSyncModalOpen(true)}
+        onOpenCoach={() => setIsCoachOpen(true)}
         cloudUser={cloudUser}
         syncStatus={syncStatus}
         isOnline={isOnline}
@@ -939,6 +942,21 @@ export default function App() {
         onNotify={showToast}
       />
 
+      {/* AI Habit Coach Modal */}
+      <AICoachModal
+        isOpen={isCoachOpen}
+        onClose={() => setIsCoachOpen(false)}
+        state={state}
+        setState={setState}
+        tasks={tasks}
+        setTasks={setTasks}
+        todayDate={todayDate}
+        isOnline={isOnline}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
+        onNotify={showToast}
+      />
+
       {/* PWA App Install & Browser Reminders Modal */}
       <RemindersModal
         isOpen={isRemindersOpen}
@@ -950,6 +968,21 @@ export default function App() {
         onInstallApp={handleInstallApp}
         colorPalette={prefs.colorPalette || 'classic'}
         todayDate={todayDate}
+        onNotify={showToast}
+      />
+
+      {/* AI Habit Coach Modal */}
+      <AICoachModal
+        isOpen={isCoachOpen}
+        onClose={() => setIsCoachOpen(false)}
+        state={state}
+        setState={setState}
+        tasks={tasks}
+        setTasks={setTasks}
+        todayDate={todayDate}
+        isOnline={isOnline}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
         onNotify={showToast}
       />
 
@@ -967,6 +1000,21 @@ export default function App() {
         onPushSync={() => handlePushToCloud({ silent: false })}
         onPullSync={() => handlePullFromCloud({ silent: false })}
         onSignOut={handleSignOut}
+        onNotify={showToast}
+      />
+
+      {/* AI Habit Coach Modal */}
+      <AICoachModal
+        isOpen={isCoachOpen}
+        onClose={() => setIsCoachOpen(false)}
+        state={state}
+        setState={setState}
+        tasks={tasks}
+        setTasks={setTasks}
+        todayDate={todayDate}
+        isOnline={isOnline}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
         onNotify={showToast}
       />
 
@@ -992,6 +1040,21 @@ export default function App() {
           setIsFocusOpen(true);
           showToast({ text: `Focus Studio ready for "${task.title}"` });
         }}
+        onNotify={showToast}
+      />
+
+      {/* AI Habit Coach Modal */}
+      <AICoachModal
+        isOpen={isCoachOpen}
+        onClose={() => setIsCoachOpen(false)}
+        state={state}
+        setState={setState}
+        tasks={tasks}
+        setTasks={setTasks}
+        todayDate={todayDate}
+        isOnline={isOnline}
+        deskTheme={prefs.deskTheme || 'light'}
+        colorPalette={prefs.colorPalette || 'classic'}
         onNotify={showToast}
       />
 

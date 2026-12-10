@@ -132,6 +132,7 @@ export default function Toolbar({
   onOpenReminders,
   remindersEnabled = false,
   onOpenSync,
+  onOpenCoach,
   cloudUser = null,
   syncStatus = 'idle',
   isOnline = true,
@@ -633,6 +634,15 @@ export default function Toolbar({
                 {cloudUser && <span className="tb-remind-dot" />}
               </button>
 
+              <button
+                onClick={onOpenCoach}
+                className="tb-btn"
+                title="AI Habit Coach (Offline Analytics + Optional Gemini AI)"
+              >
+                <span aria-hidden="true">🤖</span>
+                <span>Coach</span>
+              </button>
+
               {canInstall && (
                 <button
                   onClick={onInstallApp}
@@ -789,6 +799,10 @@ export default function Toolbar({
           >
             <span aria-hidden="true">☁️</span>
             <span>Sync</span>
+          </button>
+          <button onClick={onOpenCoach} className="tb-btn">
+            <span aria-hidden="true">🤖</span>
+            <span>Coach</span>
           </button>
           {canInstall && (
             <button onClick={onInstallApp} className="tb-btn tb-install-btn">
