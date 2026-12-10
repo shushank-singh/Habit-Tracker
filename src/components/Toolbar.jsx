@@ -133,6 +133,9 @@ export default function Toolbar({
   remindersEnabled = false,
   onOpenSync,
   onOpenCoach,
+  onOpenSettings,
+  activeView = 'dashboard',
+  onChangeView,
   cloudUser = null,
   syncStatus = 'idle',
   isOnline = true,
@@ -535,6 +538,39 @@ export default function Toolbar({
                 Today
               </button>
             )}
+            {onChangeView && (
+              <div className="tb-seg-group tb-view-pill-group" role="tablist" aria-label="Workspace Route">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === 'dashboard'}
+                  onClick={() => onChangeView('dashboard')}
+                  className={`tb-seg-btn ${activeView === 'dashboard' ? 'is-view-active' : ''}`}
+                >
+                  <span>✨ Overview</span>
+                </button>
+                <div className="tb-seg-divider" />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === 'tracker'}
+                  onClick={() => onChangeView('tracker')}
+                  className={`tb-seg-btn ${activeView === 'tracker' ? 'is-view-active' : ''}`}
+                >
+                  <span>📄 Tracker</span>
+                </button>
+                <div className="tb-seg-divider" />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeView === 'ai-coach'}
+                  onClick={() => onChangeView('ai-coach')}
+                  className={`tb-seg-btn ${activeView === 'ai-coach' ? 'is-view-active' : ''}`}
+                >
+                  <span>🤖 AI Coach</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Desktop center controls (>= 1024px) */}
@@ -634,15 +670,6 @@ export default function Toolbar({
                 {cloudUser && <span className="tb-remind-dot" />}
               </button>
 
-              <button
-                onClick={onOpenCoach}
-                className="tb-btn"
-                title="AI Habit Coach (Offline Analytics + Optional Gemini AI)"
-              >
-                <span aria-hidden="true">🤖</span>
-                <span>Coach</span>
-              </button>
-
               {canInstall && (
                 <button
                   onClick={onInstallApp}
@@ -658,6 +685,17 @@ export default function Toolbar({
                 <span aria-hidden="true">📊</span>
                 <span>Stats</span>
               </button>
+
+              {onOpenSettings && (
+                <button
+                  onClick={onOpenSettings}
+                  className="tb-btn"
+                  title="Studio Settings & Shortcuts (Ctrl/⌘+K)"
+                  aria-label="Open Studio Settings"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" style={{ color: activePalette.themeColors.tealBanner }} />
+                </button>
+              )}
             </div>
 
             <div className="tb-seg-group tb-desktop-export">
@@ -800,10 +838,15 @@ export default function Toolbar({
             <span aria-hidden="true">☁️</span>
             <span>Sync</span>
           </button>
-          <button onClick={onOpenCoach} className="tb-btn">
-            <span aria-hidden="true">🤖</span>
-            <span>Coach</span>
-          </button>
+          {onChangeView && (
+            <button
+              onClick={() => onChangeView(activeView === 'tracker' ? 'dashboard' : 'tracker')}
+              className={`tb-btn ${activeView === 'tracker' ? 'is-active-pill' : ''}`}
+            >
+              <span aria-hidden="true">{activeView === 'tracker' ? '✨' : '📄'}</span>
+              <span>{activeView === 'tracker' ? 'Overview' : 'Tracker'}</span>
+            </button>
+          )}
           {canInstall && (
             <button onClick={onInstallApp} className="tb-btn tb-install-btn">
               <span aria-hidden="true">📲</span>

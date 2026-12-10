@@ -383,7 +383,7 @@ export default function FocusTimerWidget({
             fill="none"
             stroke="currentColor"
             className="focus-ring-track"
-            strokeWidth="7"
+            strokeWidth="3.5"
           />
           <circle
             cx="56"
@@ -391,7 +391,7 @@ export default function FocusTimerWidget({
             r={R}
             fill="none"
             stroke={accentColor}
-            strokeWidth="7"
+            strokeWidth="3.5"
             strokeDasharray={CIRC}
             strokeDashoffset={dashOffset}
             strokeLinecap="round"

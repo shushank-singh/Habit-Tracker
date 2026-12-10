@@ -17,6 +17,7 @@ import {
   getFontSpec,
 } from '../utils/themes';
 import confetti from 'canvas-confetti';
+import { triggerHaptic } from './MotionPrimitives';
 import { getDaysForMonth } from '../utils/archive';
 import {
   MONTH_NAMES,
@@ -234,6 +235,7 @@ export default function HabitTrackerSheet({
   inkColor = '#1d3557',
   fontStyle = 'handwriting',
   soundEnabled = true,
+  hapticsEnabled = true,
   deskTheme = 'light',
   colorPalette = 'classic',
   todayDate = new Date(),
@@ -373,6 +375,7 @@ export default function HabitTrackerSheet({
     const nextChecks = { ...state.checks, [key]: nextVal };
     setState({ ...state, checks: nextChecks });
     playPenTickSound(soundEnabled);
+    triggerHaptic(hapticsEnabled);
 
     const activeHabitIndices = state.dailyHabits
       .map((h, i) => (h.name.trim() ? i : null))
@@ -897,8 +900,11 @@ export default function HabitTrackerSheet({
             const clockAngle = midAngle + 90;
             const textRotation = clockAngle > 130 ? clockAngle - 180 : clockAngle;
             const isTodayCol = todayDayNum === dayNum;
+            const isMilestoneDay = dayNum === 7 || dayNum === 21 || dayNum === 30;
             const dotPos = isTodayCol
               ? polarToCartesian(CX, CY, R_HEADER + 5.5, midAngle)
+              : isMilestoneDay
+              ? polarToCartesian(CX, CY, R_HEADER + 4.5, midAngle)
               : null;
 
             return (
@@ -911,17 +917,18 @@ export default function HabitTrackerSheet({
                         day: 'numeric',
                         year: 'numeric',
                       }, todayDate)}`
-                    : formatSheetDayLabel(state, dayNum, {
+                    : `${formatSheetDayLabel(state, dayNum, {
                         weekday: 'short',
                         month: 'short',
                         day: 'numeric',
-                      }, todayDate)}
+                      }, todayDate)}${isMilestoneDay ? ` · ${dayNum}-Day Milestone` : ''}`}
                 </title>
                 <path
                   d={pathD}
                   fill={isTodayCol ? paletteTheme.tealBanner : paletteTheme.wheelRing}
-                  stroke={activeDesk.gridStroke}
-                  strokeWidth={isTodayCol ? '1.2' : '0.75'}
+                  stroke={isMilestoneDay && !isTodayCol ? '#c9a227' : activeDesk.gridStroke}
+                  strokeOpacity={isTodayCol || isMilestoneDay ? '0.95' : '0.68'}
+                  strokeWidth={isTodayCol ? '1.1' : isMilestoneDay ? '0.95' : '0.55'}
                 />
                 <text
                   x={pos.x}
@@ -930,20 +937,20 @@ export default function HabitTrackerSheet({
                   dominantBaseline="central"
                   fontSize={isTodayCol ? '12' : '11.5'}
                   fontFamily="'Inter', sans-serif"
-                  fontWeight={isTodayCol ? '800' : '600'}
+                  fontWeight={isTodayCol ? '800' : isMilestoneDay ? '700' : '600'}
                   fill={isTodayCol ? '#ffffff' : paletteTheme.bannerInk}
                   transform={`rotate(${textRotation}, ${pos.x}, ${pos.y})`}
                   className="pointer-events-none select-none"
                 >
                   {dayNum}
                 </text>
-                {isTodayCol && dotPos && (
+                {dotPos && (
                   <circle
                     cx={dotPos.x}
                     cy={dotPos.y}
-                    r="2.6"
-                    fill={paletteTheme.tealBanner}
-                    className="pointer-events-none"
+                    r={isTodayCol ? '2.7' : '2.1'}
+                    fill={isTodayCol ? paletteTheme.tealBanner : '#c9a227'}
+                    className={`pointer-events-none ${isTodayCol ? 'wheel-today-glow' : ''}`}
                   />
                 )}
               </g>
@@ -982,9 +989,26 @@ export default function HabitTrackerSheet({
                   return (
                     <g
                       key={`cell-${hIdx}-${dayNum}`}
-                      className="cursor-pointer"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${formatSheetDayLabel(
+                        state,
+                        dayNum,
+                        { weekday: 'short', month: 'short', day: 'numeric' },
+                        todayDate
+                      )} · ${habitTitle} · ${cellStatus || 'empty'}`}
+                      className="cursor-pointer wheel-cell-group"
                       onClick={() => handleWheelCellClick(hIdx, dayNum)}
                       onContextMenu={(e) => handleWheelCellFreeze(e, hIdx, dayNum)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleWheelCellClick(hIdx, dayNum);
+                        } else if (e.key === 's' || e.key === 'S') {
+                          e.preventDefault();
+                          handleWheelCellFreeze(e, hIdx, dayNum);
+                        }
+                      }}
                       onMouseEnter={() =>
                         onCellHover?.({
                           day: dayNum,
@@ -1001,9 +1025,18 @@ export default function HabitTrackerSheet({
                         d={pathD}
                         fill={color}
                         stroke={activeDesk.gridStroke}
-                        strokeWidth="0.75"
+                        strokeOpacity="0.62"
+                        strokeWidth="0.55"
                         className="wheel-cell-sector"
                       />
+                      {cellStatus === 'done' && (
+                        <path
+                          d={pathD}
+                          fill={paletteTheme.tealBanner}
+                          fillOpacity="0.14"
+                          className="pointer-events-none"
+                        />
+                      )}
                       {cellStatus === 'done' && (
                         <g
                           key={`wheel-done-${hIdx}-${dayNum}`}
@@ -1015,11 +1048,11 @@ export default function HabitTrackerSheet({
                             pathLength="1"
                             fill="none"
                             stroke={STATUS_COLORS.done}
-                            strokeWidth="2.8"
+                            strokeWidth="2.6"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.8))' }}
-                            className="anim-mark-draw"
+                            className="anim-mark-draw anim-mark-pop"
                           />
                         </g>
                       )}
@@ -1034,11 +1067,11 @@ export default function HabitTrackerSheet({
                             pathLength="1"
                             fill="none"
                             stroke={STATUS_COLORS.missed}
-                            strokeWidth="2.6"
+                            strokeWidth="2.4"
                             strokeLinecap="round"
                             strokeLinejoin="round"
                             style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.8))' }}
-                            className="anim-mark-draw"
+                            className="anim-mark-soft"
                           />
                         </g>
                       )}
@@ -1053,10 +1086,10 @@ export default function HabitTrackerSheet({
                             pathLength="1"
                             fill="none"
                             stroke={STATUS_COLORS.freeze}
-                            strokeWidth="2.1"
+                            strokeWidth="2.0"
                             strokeLinecap="round"
                             style={{ filter: 'drop-shadow(0 0 0.8px rgba(255,255,255,0.85))' }}
-                            className="anim-mark-draw"
+                            className="anim-mark-soft"
                           />
                         </g>
                       )}
@@ -1077,8 +1110,8 @@ export default function HabitTrackerSheet({
                 d={todaySectorPath}
                 fill="none"
                 stroke={paletteTheme.tealBanner}
-                strokeWidth="2.1"
-                className="pointer-events-none"
+                strokeWidth="1.9"
+                className="pointer-events-none wheel-today-glow"
               />
             );
           })()}
@@ -1156,43 +1189,77 @@ export default function HabitTrackerSheet({
           {(() => {
             const activeMoodId = state.moods?.[moodDay];
             const activeMood = MOOD_OPTIONS.find((m) => m.id === activeMoodId);
-            const loggedMoodCount = Object.keys(state.moods || {}).length;
             const hasDayNote = Boolean(state.dailyNotes?.[moodDay]?.trim());
             const isTodayMedallion = todayDayNum === moodDay;
             const eyebrowText = isTodayMedallion
-              ? `TODAY · DAY ${moodDay}${hasDayNote ? ' · 📝' : ''}`
-              : `DAY ${moodDay}${hasDayNote ? ' · 📝' : ' MOOD'}`;
+              ? `DAY ${moodDay} · TODAY${hasDayNote ? ' · 📝' : ''}`
+              : `DAY ${moodDay}${hasDayNote ? ' · 📝' : ' · MOOD'}`;
+
+            const namedIndices = (state.dailyHabits || [])
+              .map((h, i) => (h.name?.trim() ? i : null))
+              .filter((i) => i !== null);
+            const dayDone = namedIndices.filter(
+              (i) => getCheckStatus(state.checks?.[`${i}-${moodDay}`]) === 'done'
+            ).length;
+            const dayPct =
+              namedIndices.length > 0 ? Math.round((dayDone / namedIndices.length) * 100) : 0;
+            const R_PROG = 72;
+            const CIRC_PROG = 2 * Math.PI * R_PROG;
+            const progDash = (dayPct / 100) * CIRC_PROG;
+
             return (
               <g
                 id="center-mood-medallion"
-                className="cursor-pointer"
+                role="button"
+                tabIndex={0}
+                aria-label={`Day ${moodDay} progress ${dayPct}%, open mood and reflection picker`}
+                className="cursor-pointer wheel-cell-group"
                 onClick={() => setIsMoodPickerOpen((o) => !o)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsMoodPickerOpen((o) => !o);
+                  }
+                }}
               >
                 <title>Click to log Daily Mood, Reflection Note, or Stickers</title>
                 <circle
                   cx={CX}
                   cy={CY}
-                  r={72}
+                  r={R_PROG}
                   fill={activeDesk.medallionBg}
-                  stroke={activeMood ? activeMood.color : activeDesk.medallionRing}
-                  strokeWidth={activeMood ? '1.8' : '1.2'}
+                  stroke={activeDesk.medallionRing}
+                  strokeWidth="1.2"
                 />
+                {dayPct > 0 && (
+                  <circle
+                    cx={CX}
+                    cy={CY}
+                    r={R_PROG}
+                    fill="none"
+                    stroke={paletteTheme.tealBanner}
+                    strokeWidth="2.4"
+                    strokeDasharray={`${progDash} ${CIRC_PROG}`}
+                    strokeLinecap="round"
+                    transform={`rotate(-90 ${CX} ${CY})`}
+                  />
+                )}
                 <circle
                   cx={CX}
                   cy={CY}
                   r={66}
                   fill="none"
                   stroke={activeDesk.medallionRing}
-                  strokeWidth="0.8"
-                  strokeDasharray="3 3"
+                  strokeWidth="0.7"
+                  strokeDasharray="2.5 3"
                 />
                 <text
                   x={CX}
-                  y={CY - 33}
+                  y={CY - 35}
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="8.5"
                   fontWeight="700"
-                  letterSpacing="0.08em"
+                  letterSpacing="0.12em"
                   fill={isTodayMedallion ? paletteTheme.tealBanner : activeDesk.mutedText}
                   className="pointer-events-none select-none"
                 >
@@ -1200,38 +1267,42 @@ export default function HabitTrackerSheet({
                 </text>
                 <text
                   x={CX}
-                  y={CY + 4}
+                  y={CY - 4}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fontSize="34"
-                  opacity={activeMood ? 1 : 0.42}
+                  fontSize="26"
+                  fontWeight="700"
+                  fontFamily="'Cormorant Garamond', Georgia, serif"
+                  fill={activeDesk.inkDefault}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                   className="pointer-events-none select-none"
                 >
-                  {activeMood ? activeMood.emoji : '😊'}
+                  {`${dayPct}%`}
                 </text>
                 <text
                   x={CX}
-                  y={CY + 34}
+                  y={CY + 25}
                   textAnchor="middle"
-                  fontSize="11.5"
+                  fontSize="12.5"
                   fontWeight="600"
                   fontFamily="'Cormorant Garamond', Georgia, serif"
                   fontStyle="italic"
                   fill={activeDesk.inkDefault}
                   className="pointer-events-none select-none"
                 >
-                  {activeMood ? activeMood.label : 'Tap to log mood'}
+                  {activeMood ? `${activeMood.emoji} ${activeMood.label}` : '😊 Tap to log mood'}
                 </text>
                 <text
                   x={CX}
-                  y={CY + 49}
+                  y={CY + 43}
                   textAnchor="middle"
                   fontSize="8.5"
                   fontWeight="500"
                   fill={activeDesk.mutedText}
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                   className="pointer-events-none select-none"
                 >
-                  {`${loggedMoodCount}/${TOTAL_DAYS} days`}
+                  {`${dayDone}/${namedIndices.length} habits today`}
                 </text>
               </g>
             );

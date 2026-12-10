@@ -9,6 +9,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { getCheckStatus } from '../utils/habitStatus';
+import { EmptyState } from './MotionPrimitives';
 import { MOOD_OPTIONS, getPalette, getDisplayInkColor, getFontSpec } from '../utils/themes';
 import {
   isSheetCurrentMonth,
@@ -335,9 +336,12 @@ export default function DailyJournalModal({
           </div>
 
           {writtenEntries.length === 0 ? (
-            <p className="stats-empty" style={{ margin: 0 }}>
-              No daily reflections written yet. Pick a prompt above to start Day {selectedDay}!
-            </p>
+            <EmptyState
+              icon={BookOpen}
+              title={`Day ${selectedDay} is Fresh`}
+              copy="Pick a reflection prompt above or jot down one win from today."
+              accentColor={accentColor}
+            />
           ) : (
             <div className="journal-entries-list">
               {writtenEntries.map((entry) => (

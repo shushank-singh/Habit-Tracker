@@ -573,22 +573,22 @@ export default function MonthlyRecapModal({
                   </text>
                   <text
                     x={CX}
-                    y={CY + 7}
+                    y={CY + 8}
                     textAnchor="middle"
-                    fontSize="16"
-                    fontWeight="800"
-                    fontFamily="'Inter', sans-serif"
+                    fontSize="20"
+                    fontWeight="700"
+                    fontFamily={DISPLAY_SERIF_FONT}
                     fill={mainInk}
                   >
                     {`${overallRate}%`}
                   </text>
                   <text
                     x={CX}
-                    y={CY + 20}
+                    y={CY + 21}
                     textAnchor="middle"
                     fontSize="7"
                     fontWeight="700"
-                    letterSpacing="0.08em"
+                    letterSpacing="0.12em"
                     fontFamily="'Inter', sans-serif"
                     fill={subtleInk}
                   >
@@ -719,12 +719,13 @@ export default function MonthlyRecapModal({
                   x="270"
                   y="930"
                   textAnchor="middle"
-                  fontSize="10.5"
+                  fontSize="10"
                   fontWeight="600"
+                  letterSpacing="0.08em"
                   fontFamily="'Inter', sans-serif"
                   fill={subtleInk}
                 >
-                  {`Aesthetic Habit Tracker · ${activePalette.emoji} ${activePalette.name}`}
+                  {`HABIT TRACKER STUDIO · ${activePalette.name.toUpperCase()}`}
                 </text>
                 <rect x="0" y="952" width="540" height="8" fill={paletteTheme.tealBanner} />
               </svg>

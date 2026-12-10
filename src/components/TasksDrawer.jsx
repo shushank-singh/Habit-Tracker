@@ -14,6 +14,7 @@ import confetti from 'canvas-confetti';
 import { getCheckStatus } from '../utils/habitStatus';
 import { getPalette } from '../utils/themes';
 import { playPenTickSound, playCelebrationSound } from '../utils/audio';
+import { EmptyState, triggerHaptic } from './MotionPrimitives';
 import { exportTasksToCSV } from '../utils/tasks';
 import {
   isSheetCurrentMonth,
@@ -197,6 +198,7 @@ export default function TasksDrawer({
     );
     setTasks(nextTasks);
     playPenTickSound(soundEnabled);
+    triggerHaptic(true);
 
     // Keep wheel checkmark strictly in sync with sub-task completion for this day
     if (
@@ -461,9 +463,12 @@ export default function TasksDrawer({
 
           {/* 10 Daily Habits — Automatic Sub-Task Buckets */}
           {namedHabits.length === 0 ? (
-            <p className="stats-empty" style={{ margin: 0 }}>
-              Name your Daily Habits on the sheet first — they will automatically appear here as task buckets!
-            </p>
+            <EmptyState
+              icon={ListTodo}
+              title="No Daily Habits Yet"
+              copy="Name your habits on the A3 sheet first — they will appear here as per-day task buckets."
+              accentColor={accentColor}
+            />
           ) : (
             <div className="habit-task-groups">
               {namedHabits.map((h) => {

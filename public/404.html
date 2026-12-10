@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Habit Tracker — Redirecting</title>
+    <script>
+      (function () {
+        var l = window.location;
+        var base = l.pathname.indexOf('/Habit-Tracker') === 0 ? '/Habit-Tracker' : '';
+        var sub = l.pathname.slice(base.length);
+        var redirect =
+          l.protocol +
+          '//' +
+          l.host +
+          base +
+          '/?p=' +
+          encodeURIComponent(sub + l.search) +
+          l.hash;
+        l.replace(redirect);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

@@ -8,6 +8,14 @@ import {
   Send,
   Flame,
 } from 'lucide-react';
+import {
+  Reveal,
+  FloatingText,
+  GradientText,
+  Stagger,
+  StaggerItem,
+  SkeletonLoader,
+} from './MotionPrimitives';
 import { getPalette } from '../utils/themes';
 import { getSheetDayDateKey, getTodayParts } from '../utils/dateTime';
 import {
@@ -323,27 +331,37 @@ export default function AICoachModal({
 
         <div className="coach-studio-scroll">
           {/* Hero Header Matching Reference */}
-          <div className="coach-hero">
-            <div className="coach-flame-orb" aria-hidden="true">
-              <Flame className="w-6 h-6 text-amber-400" fill="currentColor" />
-            </div>
-            <h2 className="coach-hero-title">
-              AI <span className="coach-hero-accent">Habit Coach</span>
-            </h2>
-            <p className="coach-hero-sub">
-              Build habits that actually stick. Science-based plans with implementation
-              intentions, identity anchors, and week-by-week progression.
-            </p>
-
-            <div className="coach-science-pills">
-              {SCIENCE_PILLS.map((pill) => (
-                <span key={pill.label} className="coach-science-pill">
-                  <span>{pill.emoji}</span>
-                  <span>{pill.label}</span>
-                </span>
-              ))}
-            </div>
-          </div>
+          <Stagger className="coach-hero">
+            <StaggerItem>
+              <FloatingText amplitude={5} duration={5.5} className="coach-flame-orb" aria-hidden="true">
+                <Flame className="w-6 h-6 text-amber-400" fill="currentColor" />
+              </FloatingText>
+            </StaggerItem>
+            <StaggerItem>
+              <h2 className="coach-hero-title">
+                AI{' '}
+                <FloatingText amplitude={3} duration={6.5}>
+                  <GradientText>Habit Coach</GradientText>
+                </FloatingText>
+              </h2>
+            </StaggerItem>
+            <StaggerItem>
+              <p className="coach-hero-sub">
+                Build habits that actually stick. Science-based plans with implementation
+                intentions, identity anchors, and week-by-week progression.
+              </p>
+            </StaggerItem>
+            <StaggerItem>
+              <div className="coach-science-pills">
+                {SCIENCE_PILLS.map((pill) => (
+                  <span key={pill.label} className="coach-science-pill">
+                    <span>{pill.emoji}</span>
+                    <span>{pill.label}</span>
+                  </span>
+                ))}
+              </div>
+            </StaggerItem>
+          </Stagger>
 
           {/* 4 Mode Tabs */}
           <div className="coach-tabs-bar" role="tablist">
@@ -483,8 +501,14 @@ export default function AICoachModal({
                 )}
               </button>
 
-              {planOutput && (
+              {loadingPlan && (
                 <div className="coach-result-card">
+                  <SkeletonLoader lines={4} />
+                </div>
+              )}
+
+              {!loadingPlan && planOutput && (
+                <Reveal y={10} duration={0.35} className="coach-result-card">
                   <div className="coach-formatted-body">
                     {renderFormattedLines(planOutput)}
                   </div>
@@ -515,7 +539,7 @@ export default function AICoachModal({
                       </button>
                     )}
                   </div>
-                </div>
+                </Reveal>
               )}
             </form>
           )}
@@ -565,7 +589,9 @@ export default function AICoachModal({
                   )}
                 </div>
 
-                {liveAnswer ? (
+                {loadingAnswer ? (
+                  <SkeletonLoader lines={3} />
+                ) : liveAnswer ? (
                   <div className="coach-formatted-body">
                     {renderFormattedLines(liveAnswer)}
                   </div>
@@ -652,7 +678,9 @@ export default function AICoachModal({
                   )}
                 </div>
 
-                {liveAnswer ? (
+                {loadingAnswer ? (
+                  <SkeletonLoader lines={3} />
+                ) : liveAnswer ? (
                   <div className="coach-formatted-body">
                     {renderFormattedLines(liveAnswer)}
                   </div>

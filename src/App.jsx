@@ -1,18 +1,44 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
 import HabitTrackerSheet, {
   SAMPLE_INITIAL_STATE,
   BLANK_INITIAL_STATE,
 } from './components/HabitTrackerSheet';
 import Toolbar from './components/Toolbar';
-import StatsDrawer from './components/StatsDrawer';
-import MonthArchiveModal from './components/MonthArchiveModal';
-import DailyJournalModal from './components/DailyJournalModal';
-import FocusTimerWidget from './components/FocusTimerWidget';
-import MonthlyRecapModal from './components/MonthlyRecapModal';
-import RemindersModal from './components/RemindersModal';
 import TasksDrawer from './components/TasksDrawer';
-import AccountSyncModal from './components/AccountSyncModal';
-import AICoachModal from './components/AICoachModal';
+import FocusTimerWidget from './components/FocusTimerWidget';
+import DashboardPage from './components/DashboardPage';
+import { Reveal } from './components/MotionPrimitives';
+
+const ONBOARDED_KEY = 'habit_tracker_onboarded_v1';
+
+const StatsDrawer = lazy(() => import('./components/StatsDrawer'));
+const MonthArchiveModal = lazy(() => import('./components/MonthArchiveModal'));
+const DailyJournalModal = lazy(() => import('./components/DailyJournalModal'));
+const MonthlyRecapModal = lazy(() => import('./components/MonthlyRecapModal'));
+const RemindersModal = lazy(() => import('./components/RemindersModal'));
+const AccountSyncModal = lazy(() => import('./components/AccountSyncModal'));
+const AICoachModal = lazy(() => import('./components/AICoachModal'));
+const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
+const SettingsModal = lazy(() => import('./components/SettingsModal'));
+const CommandPaletteModal = lazy(() => import('./components/CommandPaletteModal'));
+
+function getBasePath() {
+  if (typeof window === 'undefined') return '';
+  const p = window.location.pathname;
+  if (p.startsWith('/Habit-Tracker')) return '/Habit-Tracker';
+  return '';
+}
+
+function getRouteFromLocation() {
+  if (typeof window === 'undefined') return 'dashboard';
+  const base = getBasePath();
+  const path = window.location.pathname.slice(base.length).replace(/\/+$/, '') || '/';
+  const hash = window.location.hash.replace(/^#/, '').replace(/\/+$/, '');
+  const target = hash || path;
+  if (target === '/tracker') return 'tracker';
+  if (target === '/ai-coach') return 'ai-coach';
+  return 'dashboard';
+}
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { getCheckStatus } from './utils/habitStatus';
@@ -68,6 +94,7 @@ export default function App() {
       inkColor: '#1d3557',
       fontStyle: 'handwriting',
       soundEnabled: true,
+      hapticsEnabled: true,
       deskTheme: 'light',
       colorPalette: 'classic',
     };
@@ -85,7 +112,15 @@ export default function App() {
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
-  const [isCoachOpen, setIsCoachOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => {
+    try {
+      return localStorage.getItem(ONBOARDED_KEY) !== '1';
+    } catch {
+      return false;
+    }
+  });
+  const [paletteMode, setPaletteMode] = useState(null); // null | 'palette' | 'shortcuts'
   const [cloudUser, setCloudUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('idle');
   const [syncError, setSyncError] = useState('');
@@ -108,10 +143,92 @@ export default function App() {
     formatted: '25:00',
   });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeRoute, setActiveRoute] = useState(() => getRouteFromLocation());
+  const isCoachOpen = activeRoute === 'ai-coach';
   const [zoomLevel, setZoomLevel] = useState(1);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [toast, setToast] = useState(null);
   const [badgeBanner, setBadgeBanner] = useState(null);
+
+  const navigateTo = useCallback((route) => {
+    const nextRoute =
+      route === 'tracker' || route === 'ai-coach' ? route : 'dashboard';
+    setActiveRoute(nextRoute);
+    if (typeof window !== 'undefined') {
+      const base = getBasePath();
+      const suffix =
+        nextRoute === 'tracker'
+          ? '/tracker'
+          : nextRoute === 'ai-coach'
+          ? '/ai-coach'
+          : '/';
+      const nextUrl = `${base}${suffix}`;
+      if (window.location.pathname !== nextUrl) {
+        window.history.pushState({ route: nextRoute }, '', nextUrl);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setActiveRoute(getRouteFromLocation());
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onPopState);
+    };
+  }, []);
+
+  // Global keyboard shortcuts: Cmd/Ctrl+K (Command Palette), ? (Shortcuts), Esc (Close active overlay)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteMode((m) => (m === 'palette' ? null : 'palette'));
+        return;
+      }
+
+      const tag = document.activeElement?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+      if (!isTyping && e.key === '?') {
+        e.preventDefault();
+        setPaletteMode((m) => (m === 'shortcuts' ? null : 'shortcuts'));
+        return;
+      }
+
+      if (e.key !== 'Escape') return;
+      if (paletteMode) setPaletteMode(null);
+      else if (isSettingsOpen) setIsSettingsOpen(false);
+      else if (isOnboardingOpen) setIsOnboardingOpen(false);
+      else if (isCoachOpen) navigateTo('dashboard');
+      else if (isTasksOpen) setIsTasksOpen(false);
+      else if (isJournalOpen) setIsJournalOpen(false);
+      else if (isStatsOpen) setIsStatsOpen(false);
+      else if (isArchiveOpen) setIsArchiveOpen(false);
+      else if (isStoryOpen) setIsStoryOpen(false);
+      else if (isRemindersOpen) setIsRemindersOpen(false);
+      else if (isSyncModalOpen) setIsSyncModalOpen(false);
+      else if (isFocusOpen) setIsFocusOpen(false);
+      else if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    paletteMode,
+    isSettingsOpen,
+    isOnboardingOpen,
+    isCoachOpen,
+    isTasksOpen,
+    isJournalOpen,
+    isStatsOpen,
+    isArchiveOpen,
+    isStoryOpen,
+    isRemindersOpen,
+    isSyncModalOpen,
+    isFocusOpen,
+    isMobileMenuOpen,
+    navigateTo,
+  ]);
 
   const svgRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -152,8 +269,19 @@ export default function App() {
   }, [prefs]);
 
   useEffect(() => {
-    document.body.dataset.deskTheme = prefs.deskTheme || 'light';
-  }, [prefs.deskTheme]);
+    const theme = prefs.deskTheme || 'light';
+    document.body.dataset.deskTheme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      const color =
+        theme === 'dark'
+          ? '#0f0f12'
+          : theme === 'sepia'
+          ? '#efe6d5'
+          : getPalette(prefs.colorPalette).themeColors.tealBanner;
+      meta.setAttribute('content', color);
+    }
+  }, [prefs.deskTheme, prefs.colorPalette]);
 
   useEffect(() => {
     saveReminderSettings(reminders);
@@ -518,6 +646,7 @@ export default function App() {
   const setInkColor = (inkColor) => setPrefs((p) => ({ ...p, inkColor }));
   const setFontStyle = (fontStyle) => setPrefs((p) => ({ ...p, fontStyle }));
   const setSoundEnabled = (soundEnabled) => setPrefs((p) => ({ ...p, soundEnabled }));
+  const setHapticsEnabled = (hapticsEnabled) => setPrefs((p) => ({ ...p, hapticsEnabled }));
   const setDeskTheme = (deskTheme) => setPrefs((p) => ({ ...p, deskTheme }));
   const setColorPalette = (colorPalette) => setPrefs((p) => ({ ...p, colorPalette }));
 
@@ -749,7 +878,10 @@ export default function App() {
         onOpenReminders={() => setIsRemindersOpen(true)}
         remindersEnabled={reminders.enabled}
         onOpenSync={() => setIsSyncModalOpen(true)}
-        onOpenCoach={() => setIsCoachOpen(true)}
+        onOpenCoach={() => navigateTo('ai-coach')}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        activeView={activeRoute}
+        onChangeView={navigateTo}
         cloudUser={cloudUser}
         syncStatus={syncStatus}
         isOnline={isOnline}
@@ -764,110 +896,148 @@ export default function App() {
 
       {/* Main Desk Workspace */}
       <main className="app-main">
-        {/* Full A4 Landscape Sheet (Same on Desktop, Tablet & Mobile) */}
-        <div className="sheet-viewport-wrapper">
-          <div
-            className="paper-page"
-            style={{
-              '--zoom': zoomLevel,
-            }}
-          >
-            <HabitTrackerSheet
-              state={state}
-              setState={setState}
-              tasks={tasks}
-              inkColor={prefs.inkColor}
-              fontStyle={prefs.fontStyle}
-              soundEnabled={prefs.soundEnabled}
-              deskTheme={prefs.deskTheme || 'light'}
-              colorPalette={prefs.colorPalette || 'classic'}
-              todayDate={todayDate}
-              svgRef={svgRef}
-              onCellHover={setHoveredCell}
-              onNotify={showToast}
-              onOpenJournal={handleOpenJournal}
-            />
-          </div>
-        </div>
+        {activeRoute !== 'tracker' ? (
+          <DashboardPage
+            state={state}
+            tasks={tasks}
+            archive={archive}
+            todayDate={todayDate}
+            cloudUser={cloudUser}
+            isOnline={isOnline}
+            colorPalette={prefs.colorPalette || 'classic'}
+            onOpenSheet={() => navigateTo('tracker')}
+            onOpenCoach={() => navigateTo('ai-coach')}
+            onOpenTasks={() => setIsTasksOpen(true)}
+            onOpenFocus={() => setIsFocusOpen(true)}
+            onOpenJournal={() => handleOpenJournal(effectiveTodayDay)}
+            onOpenStats={() => setIsStatsOpen(true)}
+            onOpenArchive={() => setIsArchiveOpen(true)}
+            onOpenStory={() => setIsStoryOpen(true)}
+            onOpenSync={() => setIsSyncModalOpen(true)}
+          />
+        ) : (
+          <>
+            {/* Full A4 Landscape Sheet (Same on Desktop, Tablet & Mobile) */}
+            <div className="sheet-viewport-wrapper">
+              <Reveal
+                y={10}
+                duration={0.42}
+                className="paper-page"
+                style={{
+                  '--zoom': zoomLevel,
+                }}
+              >
+                <HabitTrackerSheet
+                  state={state}
+                  setState={setState}
+                  tasks={tasks}
+                  inkColor={prefs.inkColor}
+                  fontStyle={prefs.fontStyle}
+                  soundEnabled={prefs.soundEnabled}
+                  hapticsEnabled={prefs.hapticsEnabled !== false}
+                  deskTheme={prefs.deskTheme || 'light'}
+                  colorPalette={prefs.colorPalette || 'classic'}
+                  todayDate={todayDate}
+                  svgRef={svgRef}
+                  onCellHover={setHoveredCell}
+                  onNotify={showToast}
+                  onOpenJournal={handleOpenJournal}
+                />
+              </Reveal>
+            </div>
 
-        {/* Bottom-Left Live Cell Readout / Subtle Today Readout (Desktop >= 768px) */}
-        <div className="no-print floating-status-pill">
-          {hoveredCell ? (
-            <>
-              <span
-                className="status-dot"
-                style={{ backgroundColor: hoveredCell.color }}
-              />
-              <span className="status-text">
-                <strong>
-                  Day {hoveredCell.day} ({formatSheetDayLabel(state, hoveredCell.day, { weekday: 'short', month: 'short', day: 'numeric' }, todayDate)})
-                </strong>{' '}
-                · {hoveredCell.habitName}
-                {hoveredCell.status === 'done' && (
-                  <span style={{ color: '#054a29', fontWeight: 700 }}> · Completed ✓</span>
-                )}
-                {hoveredCell.status === 'missed' && (
-                  <span style={{ color: '#b91c1c', fontWeight: 700 }}> · Not completed ✕</span>
-                )}
-                {hoveredCell.status === 'freeze' && (
-                  <span style={{ color: '#0284c7', fontWeight: 700 }}> · Streak Shield ❄️</span>
-                )}
-              </span>
-            </>
-          ) : (() => {
-            const activeHabits = (state.dailyHabits || []).filter((h) => h.name?.trim());
-            const todayDoneCount = isCurrentMonthSheet
-              ? activeHabits.filter(
-                  (h, idx) => getCheckStatus(state.checks?.[`${state.dailyHabits.indexOf(h)}-${effectiveTodayDay}`]) === 'done'
-                ).length
-              : 0;
-            return (
-              <span className="status-text-muted">
-                <strong>{todayInfo.shortDateLabel}</strong>
-                {isCurrentMonthSheet && activeHabits.length > 0
-                  ? ` · ${todayDoneCount}/${activeHabits.length} today ✓`
-                  : ''}
-                {' · Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️'}
-              </span>
-            );
-          })()}
-        </div>
+            {/* Bottom-Left Live Cell Readout / Subtle Today Readout (Desktop >= 768px) */}
+            <div className="no-print floating-status-pill">
+              {hoveredCell ? (
+                <>
+                  <span
+                    className="status-dot"
+                    style={{ backgroundColor: hoveredCell.color }}
+                  />
+                  <span className="status-text">
+                    <strong>
+                      Day {hoveredCell.day} ({formatSheetDayLabel(state, hoveredCell.day, { weekday: 'short', month: 'short', day: 'numeric' }, todayDate)})
+                    </strong>{' '}
+                    · {hoveredCell.habitName}
+                    {hoveredCell.status === 'done' && (
+                      <span style={{ color: '#054a29', fontWeight: 700 }}> · Completed ✓</span>
+                    )}
+                    {hoveredCell.status === 'missed' && (
+                      <span style={{ color: '#b91c1c', fontWeight: 700 }}> · Not completed ✕</span>
+                    )}
+                    {hoveredCell.status === 'freeze' && (
+                      <span style={{ color: '#0284c7', fontWeight: 700 }}> · Streak Shield ❄️</span>
+                    )}
+                  </span>
+                </>
+              ) : (() => {
+                const activeHabits = (state.dailyHabits || []).filter((h) => h.name?.trim());
+                const todayDoneCount = isCurrentMonthSheet
+                  ? activeHabits.filter(
+                      (h) => getCheckStatus(state.checks?.[`${state.dailyHabits.indexOf(h)}-${effectiveTodayDay}`]) === 'done'
+                    ).length
+                  : 0;
+                return (
+                  <span className="status-text-muted">
+                    <strong>{todayInfo.shortDateLabel}</strong>
+                    {isCurrentMonthSheet && activeHabits.length > 0
+                      ? ` · ${todayDoneCount}/${activeHabits.length} today ✓`
+                      : ''}
+                    {' · Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️'}
+                  </span>
+                );
+              })()}
+            </div>
 
-        {/* Bottom-Right Frosted Zoom Dock */}
-        <div className="no-print floating-zoom-dock">
-          <button
-            onClick={() => handleZoom(-0.2)}
-            className="zoom-btn"
-            title="Zoom Out"
-            aria-label="Zoom Out"
-          >
-            <ZoomOut className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={handleResetZoom}
-            className="zoom-readout"
-            title="Reset Zoom to 100%"
-          >
-            {Math.round(zoomLevel * 100)}%
-          </button>
-          <button
-            onClick={() => handleZoom(0.2)}
-            className="zoom-btn"
-            title="Zoom In"
-            aria-label="Zoom In"
-          >
-            <ZoomIn className="w-3.5 h-3.5" />
-          </button>
-          <div className="zoom-divider" />
-          <button
-            onClick={handleResetZoom}
-            className="zoom-btn"
-            title="Fit Page"
-            aria-label="Fit Page"
-          >
-            <Maximize2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
+            {/* Bottom-Right Frosted Zoom Dock */}
+            <div className="no-print floating-zoom-dock">
+              <button
+                onClick={() => handleZoom(-0.2)}
+                className="zoom-btn"
+                title="Zoom Out"
+                aria-label="Zoom Out"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={handleResetZoom}
+                className="zoom-readout"
+                title="Reset Zoom to 100%"
+              >
+                {Math.round(zoomLevel * 100)}%
+              </button>
+              <button
+                onClick={() => handleZoom(0.2)}
+                className="zoom-btn"
+                title="Zoom In"
+                aria-label="Zoom In"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <div className="zoom-divider" />
+              <button
+                onClick={handleResetZoom}
+                className="zoom-btn"
+                title="Fit Page"
+                aria-label="Fit Page"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Floating AI Habit Coach Button */}
+        <button
+          type="button"
+          onClick={() => navigateTo('ai-coach')}
+          className="no-print floating-coach-fab"
+          title="Open AI Habit Coach (/ai-coach)"
+          aria-label="Open AI Habit Coach"
+        >
+          <span aria-hidden="true">🤖</span>
+          <span>AI Coach</span>
+        </button>
       </main>
 
       {/* Achievement Unlocked Banner */}
@@ -915,6 +1085,7 @@ export default function App() {
       )}
 
       {/* Side Stats Drawer */}
+      <Suspense fallback={null}>
       <StatsDrawer
         isOpen={isStatsOpen}
         onClose={() => setIsStatsOpen(false)}
@@ -945,7 +1116,7 @@ export default function App() {
       {/* AI Habit Coach Modal */}
       <AICoachModal
         isOpen={isCoachOpen}
-        onClose={() => setIsCoachOpen(false)}
+        onClose={() => navigateTo('dashboard')}
         state={state}
         setState={setState}
         tasks={tasks}
@@ -974,7 +1145,7 @@ export default function App() {
       {/* AI Habit Coach Modal */}
       <AICoachModal
         isOpen={isCoachOpen}
-        onClose={() => setIsCoachOpen(false)}
+        onClose={() => navigateTo('dashboard')}
         state={state}
         setState={setState}
         tasks={tasks}
@@ -1006,7 +1177,7 @@ export default function App() {
       {/* AI Habit Coach Modal */}
       <AICoachModal
         isOpen={isCoachOpen}
-        onClose={() => setIsCoachOpen(false)}
+        onClose={() => navigateTo('dashboard')}
         state={state}
         setState={setState}
         tasks={tasks}
@@ -1046,7 +1217,7 @@ export default function App() {
       {/* AI Habit Coach Modal */}
       <AICoachModal
         isOpen={isCoachOpen}
-        onClose={() => setIsCoachOpen(false)}
+        onClose={() => navigateTo('dashboard')}
         state={state}
         setState={setState}
         tasks={tasks}
@@ -1106,6 +1277,59 @@ export default function App() {
         onNotify={showToast}
         onTimerStatusChange={handleTimerStatusChange}
       />
+
+      {/* First-Run 3-Step Onboarding */}
+      <OnboardingModal
+        isOpen={isOnboardingOpen}
+        onClose={() => setIsOnboardingOpen(false)}
+        state={state}
+        setState={setState}
+        prefs={prefs}
+        setPrefs={setPrefs}
+        reminders={reminders}
+        setReminders={setReminders}
+        onNotify={showToast}
+      />
+
+      {/* Organized Studio Settings */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        prefs={prefs}
+        setPrefs={setPrefs}
+        cloudUser={cloudUser}
+        canInstall={Boolean(installPromptEvent)}
+        onInstallApp={handleInstallApp}
+        onOpenSync={() => setIsSyncModalOpen(true)}
+        onOpenReminders={() => setIsRemindersOpen(true)}
+        onExportBackup={handleExportBackup}
+        onRestoreBackup={handleRestoreBackup}
+        onReplayOnboarding={() => setIsOnboardingOpen(true)}
+      />
+
+      {/* Command Palette (Cmd/Ctrl+K) & Keyboard Shortcuts (?) */}
+      <CommandPaletteModal
+        isOpen={Boolean(paletteMode)}
+        mode={paletteMode || 'palette'}
+        onClose={() => setPaletteMode(null)}
+        colorPalette={prefs.colorPalette || 'classic'}
+        actions={[
+          { id: 'go-overview', icon: '✨', label: 'Go to Overview Dashboard', group: 'Route', run: () => navigateTo('dashboard') },
+          { id: 'go-tracker', icon: '📄', label: 'Go to A3 Habit Tracker Sheet', group: 'Route', run: () => navigateTo('tracker') },
+          { id: 'go-coach', icon: '🤖', label: 'Open AI Habit Coach', group: 'Route', run: () => navigateTo('ai-coach') },
+          { id: 'open-tasks', icon: '✅', label: 'Open My Day Tasks', group: 'Drawer', run: () => setIsTasksOpen(true) },
+          { id: 'open-focus', icon: '🍅', label: 'Toggle Pomodoro Focus Studio', group: 'Widget', run: () => setIsFocusOpen((o) => !o) },
+          { id: 'open-journal', icon: '📝', label: 'Open Daily Journal', group: 'Modal', run: () => handleOpenJournal(effectiveTodayDay) },
+          { id: 'open-stats', icon: '📊', label: 'Open Study Analytics', group: 'Drawer', run: () => setIsStatsOpen(true) },
+          { id: 'open-archive', icon: '🗓️', label: 'Open Multi-Month Archive', group: 'Modal', run: () => setIsArchiveOpen(true) },
+          { id: 'open-story', icon: '📸', label: 'Generate 9:16 Story Recap', group: 'Export', run: () => setIsStoryOpen(true) },
+          { id: 'open-settings', icon: '⚙️', label: 'Open Studio Settings', group: 'Prefs', run: () => setIsSettingsOpen(true) },
+          { id: 'open-sync', icon: '☁️', label: 'Open Cloud Sync & Account', group: 'Sync', run: () => setIsSyncModalOpen(true) },
+          { id: 'toggle-dark', icon: '🌙', label: 'Toggle Light / Dark Desk Theme', group: 'Theme', run: () => setDeskTheme(prefs.deskTheme === 'dark' ? 'light' : 'dark') },
+          { id: 'export-json', icon: '💾', label: 'Export Full JSON Backup', group: 'Export', run: handleExportBackup },
+        ]}
+      />
+      </Suspense>
     </div>
   );
 }
