@@ -11,6 +11,7 @@ import FocusTimerWidget from './components/FocusTimerWidget';
 import MonthlyRecapModal from './components/MonthlyRecapModal';
 import RemindersModal from './components/RemindersModal';
 import TasksDrawer from './components/TasksDrawer';
+import AccountSyncModal from './components/AccountSyncModal';
 import { ZoomIn, ZoomOut, Maximize2, CheckCircle2, RotateCcw, Trophy } from 'lucide-react';
 import { PREFS_KEY } from './utils/habitStatus';
 import { getCheckStatus } from './utils/habitStatus';
@@ -45,6 +46,12 @@ import {
   exportBackupToJSON,
   parseAndValidateBackup,
 } from './utils/backup';
+import { supabase, isSupabaseConfigured } from './utils/supabaseClient';
+import {
+  fetchCloudSnapshot,
+  pushCloudSnapshot,
+  loadLastSyncAt,
+} from './utils/cloudSync';
 
 export default function App() {
   const todayDate = useLiveClock(15000);
@@ -76,6 +83,11 @@ export default function App() {
   const [isArchiveOpen, setIsArchiveOpen] = useState(false);
   const [isStoryOpen, setIsStoryOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [cloudUser, setCloudUser] = useState(null);
+  const [syncStatus, setSyncStatus] = useState('idle');
+  const [syncError, setSyncError] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState(() => loadLastSyncAt());
   const [isTasksOpen, setIsTasksOpen] = useState(false);
   const [tasks, setTasks] = useState(() => loadLocalTasks());
   const [activeFocusTask, setActiveFocusTask] = useState(null);
@@ -103,6 +115,7 @@ export default function App() {
   const toastTimerRef = useRef(null);
   const badgeTimerRef = useRef(null);
   const seenBadgesRef = useRef({ key: null, ids: new Set() });
+  const skipNextAutoPushRef = useRef(false);
 
   useEffect(() => {
     saveArchiveStore(archive);
@@ -147,6 +160,98 @@ export default function App() {
   useEffect(() => {
     saveLocalTasks(tasks);
   }, [tasks]);
+
+  // Supabase Auth session listener (only active when .env keys are configured)
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+    supabase.auth.getSession().then(({ data }) => {
+      setCloudUser(data?.session?.user ?? null);
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setCloudUser(session?.user ?? null);
+    });
+    return () => subscription?.unsubscribe();
+  }, []);
+
+  const handlePushToCloud = useCallback(async ({ silent = false } = {}) => {
+    if (!cloudUser?.id || !isOnline) return false;
+    setSyncStatus('syncing');
+    const res = await pushCloudSnapshot(cloudUser.id, { archive, tasks, prefs });
+    if (res.ok) {
+      setSyncStatus('synced');
+      setSyncError('');
+      setLastSyncAt(res.updatedAt);
+      if (!silent) showToast({ text: 'Synced local data to Cloud ☁️' });
+      return true;
+    }
+    setSyncStatus('error');
+    setSyncError(res.error || 'Failed to sync to cloud');
+    if (!silent) showToast({ text: `Cloud sync failed: ${res.error}` });
+    return false;
+  }, [cloudUser?.id, isOnline, archive, tasks, prefs]);
+
+  const handlePullFromCloud = useCallback(async ({ silent = false } = {}) => {
+    if (!cloudUser?.id || !isOnline) return false;
+    setSyncStatus('syncing');
+    const res = await fetchCloudSnapshot(cloudUser.id);
+    if (!res.ok) {
+      setSyncStatus('error');
+      setSyncError(res.error || 'Failed to fetch cloud data');
+      if (!silent) showToast({ text: `Cloud pull failed: ${res.error}` });
+      return false;
+    }
+
+    if (!res.data) {
+      // First time this account connects: seed cloud with local data
+      return handlePushToCloud({ silent });
+    }
+
+    const { archive_json, tasks_json, prefs_json, updated_at } = res.data;
+    skipNextAutoPushRef.current = true;
+    if (archive_json && archive_json.sheets && Object.keys(archive_json.sheets).length > 0) {
+      setArchive(archive_json);
+    }
+    if (Array.isArray(tasks_json)) {
+      setTasks(tasks_json);
+    }
+    if (prefs_json && typeof prefs_json === 'object') {
+      setPrefs((p) => ({ ...p, ...prefs_json }));
+    }
+    setSyncStatus('synced');
+    setSyncError('');
+    if (updated_at) setLastSyncAt(updated_at);
+    if (!silent) showToast({ text: 'Loaded latest habits from Cloud ☁️' });
+    return true;
+  }, [cloudUser?.id, isOnline, handlePushToCloud]);
+
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    setCloudUser(null);
+    setSyncStatus('idle');
+    showToast({ text: 'Signed out — continuing in offline mode' });
+  };
+
+  // Auto-pull once when user signs in on a device
+  useEffect(() => {
+    if (!cloudUser?.id || !isOnline) return;
+    handlePullFromCloud({ silent: true });
+  }, [cloudUser?.id]);
+
+  // Debounced auto-push when signed in & online
+  useEffect(() => {
+    if (!cloudUser?.id || !isOnline) return;
+    if (skipNextAutoPushRef.current) {
+      skipNextAutoPushRef.current = false;
+      return;
+    }
+    const timerId = setTimeout(() => {
+      handlePushToCloud({ silent: true });
+    }, 2500);
+    return () => clearTimeout(timerId);
+  }, [archive, tasks, prefs, cloudUser?.id, isOnline]);
 
   // Auto-mark past days as 'missed' (✕) when a day ends with incomplete habits or sub-tasks
   useEffect(() => {
@@ -641,6 +746,9 @@ export default function App() {
         ).length}
         onOpenReminders={() => setIsRemindersOpen(true)}
         remindersEnabled={reminders.enabled}
+        onOpenSync={() => setIsSyncModalOpen(true)}
+        cloudUser={cloudUser}
+        syncStatus={syncStatus}
         isOnline={isOnline}
         canInstall={Boolean(installPromptEvent)}
         onInstallApp={handleInstallApp}
@@ -842,6 +950,23 @@ export default function App() {
         onInstallApp={handleInstallApp}
         colorPalette={prefs.colorPalette || 'classic'}
         todayDate={todayDate}
+        onNotify={showToast}
+      />
+
+      {/* Cloud Sync & Account Modal */}
+      <AccountSyncModal
+        isOpen={isSyncModalOpen}
+        onClose={() => setIsSyncModalOpen(false)}
+        user={cloudUser}
+        syncStatus={syncStatus}
+        syncError={syncError}
+        lastSyncAt={lastSyncAt}
+        isOnline={isOnline}
+        colorPalette={prefs.colorPalette || 'classic'}
+        todayDate={todayDate}
+        onPushSync={() => handlePushToCloud({ silent: false })}
+        onPullSync={() => handlePullFromCloud({ silent: false })}
+        onSignOut={handleSignOut}
         onNotify={showToast}
       />
 

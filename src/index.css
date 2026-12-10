@@ -4789,3 +4789,29 @@ body[data-desk-theme='dark'] {
   color: #fde68a;
   border-color: rgba(212, 196, 103, 0.35);
 }
+
+.sync-setup-list {
+  margin: 10px 0 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #44403c;
+}
+
+.sync-setup-list code {
+  font-family: 'Courier Prime', monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(29, 149, 137, 0.1);
+  color: #0f766e;
+}
+
+.app-shell[data-desk-theme='dark'] .sync-setup-list {
+  color: #cbd5e1;
+}
+
+.app-shell[data-desk-theme='dark'] .sync-setup-list code {
+  background: rgba(45, 212, 191, 0.14);
+  color: #5eead4;
+}

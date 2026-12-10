@@ -131,6 +131,9 @@ export default function Toolbar({
   pendingTasksCount = 0,
   onOpenReminders,
   remindersEnabled = false,
+  onOpenSync,
+  cloudUser = null,
+  syncStatus = 'idle',
   isOnline = true,
   canInstall = false,
   onInstallApp,
@@ -616,6 +619,20 @@ export default function Toolbar({
                 {remindersEnabled && <span className="tb-remind-dot" />}
               </button>
 
+              <button
+                onClick={onOpenSync}
+                className={`tb-btn ${cloudUser ? 'is-active-pill' : ''}`}
+                title={
+                  cloudUser
+                    ? `Cloud Sync (${cloudUser.email}) · ${syncStatus}`
+                    : 'Sign in to Sync across Laptop & Mobile'
+                }
+              >
+                <span aria-hidden="true">☁️</span>
+                <span>Sync</span>
+                {cloudUser && <span className="tb-remind-dot" />}
+              </button>
+
               {canInstall && (
                 <button
                   onClick={onInstallApp}
@@ -765,6 +782,13 @@ export default function Toolbar({
           >
             <span aria-hidden="true">{isOnline ? '🔔' : '⚡'}</span>
             <span>Remind</span>
+          </button>
+          <button
+            onClick={onOpenSync}
+            className={`tb-btn ${cloudUser ? 'is-active-pill' : ''}`}
+          >
+            <span aria-hidden="true">☁️</span>
+            <span>Sync</span>
           </button>
           {canInstall && (
             <button onClick={onInstallApp} className="tb-btn tb-install-btn">
