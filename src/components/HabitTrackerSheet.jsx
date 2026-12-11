@@ -238,6 +238,9 @@ export default function HabitTrackerSheet({
   hapticsEnabled = true,
   deskTheme = 'light',
   colorPalette = 'classic',
+  habitStateMode = 'simple',
+  showMoods = true,
+  showStickers = true,
   todayDate = new Date(),
   svgRef,
   onCellHover,
@@ -353,7 +356,12 @@ export default function HabitTrackerSheet({
   const handleWheelCellClick = (habitIdx, day) => {
     const key = `${habitIdx}-${day}`;
     const prevStatus = getCheckStatus(state.checks?.[key]);
-    const nextVal = getNextDailyCheckStatus(state.checks?.[key]);
+    const nextVal =
+      habitStateMode === 'simple'
+        ? prevStatus === 'done'
+          ? false
+          : 'done'
+        : getNextDailyCheckStatus(state.checks?.[key]);
 
     // Prevent marking habit ✓ if it has incomplete sub-tasks for this day
     if (nextVal === 'done') {
@@ -399,6 +407,7 @@ export default function HabitTrackerSheet({
 
   const handleWheelCellFreeze = (e, habitIdx, day) => {
     e.preventDefault();
+    if (habitStateMode === 'simple') return;
     const key = `${habitIdx}-${day}`;
     const curr = getCheckStatus(state.checks?.[key]);
     const nextVal = curr === 'freeze' ? false : 'freeze';
@@ -978,7 +987,11 @@ export default function HabitTrackerSheet({
                   const cellStatus = getCheckStatus(state.checks?.[`${hIdx}-${dayNum}`]);
                   const habitTitle = state.dailyHabits[hIdx]?.name?.trim() || `Habit ${hIdx + 1}`;
                   const titleHint =
-                    cellStatus === 'done'
+                    habitStateMode === 'simple'
+                      ? cellStatus === 'done'
+                        ? ' · Completed ✓ (click to unmark)'
+                        : ' (click to mark ✓)'
+                      : cellStatus === 'done'
                       ? ' · Completed ✓ (click for ✕ · right-click for ❄️ Shield)'
                       : cellStatus === 'missed'
                       ? ' · Not completed ✕ (click for ❄️ Shield)'
@@ -1148,6 +1161,7 @@ export default function HabitTrackerSheet({
           />
 
           {/* Daily Mood Dots Ring (aligned with Day 1..TOTAL_DAYS inside R_IN) */}
+          {showMoods && (
           <g id="daily-mood-ring">
             {Array.from({ length: TOTAL_DAYS }, (_, dIdx) => {
               const dayNum = dIdx + 1;
@@ -1184,9 +1198,10 @@ export default function HabitTrackerSheet({
               );
             })}
           </g>
+          )}
 
           {/* Center Mood & Journal Vibe Medallion */}
-          {(() => {
+          {showMoods && (() => {
             const activeMoodId = state.moods?.[moodDay];
             const activeMood = MOOD_OPTIONS.find((m) => m.id === activeMoodId);
             const hasDayNote = Boolean(state.dailyNotes?.[moodDay]?.trim());
@@ -1674,6 +1689,7 @@ export default function HabitTrackerSheet({
         {/* ============================================================== */}
         {/* 8. CUSTOM DRAGGABLE JOURNAL STICKERS LAYER                     */}
         {/* ============================================================== */}
+        {showStickers && (
         <g id="journal-stickers">
           {(state.stickers || []).map((stk) => {
             const isDragging = draggingStickerId === stk.id;
@@ -1711,6 +1727,7 @@ export default function HabitTrackerSheet({
             );
           })}
         </g>
+        )}
       </svg>
 
       {/* ================================================================ */}

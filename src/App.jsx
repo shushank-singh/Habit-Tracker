@@ -144,6 +144,20 @@ export default function App() {
   });
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeRoute, setActiveRoute] = useState(() => getRouteFromLocation());
+  const [habitStateMode, setHabitStateMode] = useState('simple'); // 'simple' | 'advanced'
+  const [enabledFeatures, setEnabledFeatures] = useState({
+    subtasks: true,
+    focus: true,
+    journal: true,
+    stickers: true,
+    stats: true,
+    aiCoach: true,
+    archive: true,
+    cloudSync: true,
+  });
+  const toggleFeature = useCallback((key) => {
+    setEnabledFeatures((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
   const isCoachOpen = activeRoute === 'ai-coach';
   const [zoomLevel, setZoomLevel] = useState(1);
   const [hoveredCell, setHoveredCell] = useState(null);
@@ -841,80 +855,45 @@ export default function App() {
 
   return (
     <div className="app-shell" data-desk-theme={prefs.deskTheme || 'light'}>
-      {/* Top Studio Navigation & Controls */}
-      <Toolbar
-        state={state}
-        setState={setState}
-        inkColor={prefs.inkColor}
-        setInkColor={setInkColor}
-        fontStyle={prefs.fontStyle}
-        setFontStyle={setFontStyle}
-        soundEnabled={prefs.soundEnabled}
-        setSoundEnabled={setSoundEnabled}
-        deskTheme={prefs.deskTheme || 'light'}
-        setDeskTheme={setDeskTheme}
-        colorPalette={prefs.colorPalette || 'classic'}
-        setColorPalette={setColorPalette}
-        archiveCount={Object.keys(archive.sheets || {}).length}
-        onOpenArchive={() => setIsArchiveOpen(true)}
-        onSwitchMonth={handleCreateOrOpenMonth}
-        onJumpToToday={handleJumpToToday}
-        todayDate={todayDate}
-        isCurrentMonthSheet={isCurrentMonthSheet}
-        onOpenJournal={() => handleOpenJournal(effectiveTodayDay)}
-        journalCount={Object.values(state.dailyNotes || {}).filter((t) => t?.trim()).length}
-        isFocusOpen={isFocusOpen}
-        onToggleFocus={() => setIsFocusOpen((o) => !o)}
-        timerStatus={timerStatus}
-        onExportBackup={handleExportBackup}
-        onRestoreBackup={handleRestoreBackup}
-        onOpenStory={() => setIsStoryOpen(true)}
-        onOpenTasks={() => setIsTasksOpen(true)}
-        pendingTasksCount={tasks.filter(
-          (t) =>
-            (t.dateKey || todayInfo.dateKey) ===
-              getSheetDayDateKey(state, effectiveTodayDay, todayDate) && !t.completed
-        ).length}
-        onOpenReminders={() => setIsRemindersOpen(true)}
-        remindersEnabled={reminders.enabled}
-        onOpenSync={() => setIsSyncModalOpen(true)}
-        onOpenCoach={() => navigateTo('ai-coach')}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        activeView={activeRoute}
-        onChangeView={navigateTo}
-        cloudUser={cloudUser}
-        syncStatus={syncStatus}
-        isOnline={isOnline}
-        canInstall={Boolean(installPromptEvent)}
-        onInstallApp={handleInstallApp}
-        onOpenStats={() => setIsStatsOpen(true)}
-        onNotify={showToast}
-        svgRef={svgRef}
-        isMobileMenuOpen={isMobileMenuOpen}
-        setIsMobileMenuOpen={setIsMobileMenuOpen}
-      />
+      {/* Slim Tracker Toolbar (only on /tracker) */}
+      {activeRoute === 'tracker' && (
+        <Toolbar
+          state={state}
+          setState={setState}
+          inkColor={prefs.inkColor}
+          setInkColor={setInkColor}
+          fontStyle={prefs.fontStyle}
+          setFontStyle={setFontStyle}
+          deskTheme={prefs.deskTheme || 'light'}
+          setDeskTheme={setDeskTheme}
+          colorPalette={prefs.colorPalette || 'classic'}
+          setColorPalette={setColorPalette}
+          habitStateMode={habitStateMode}
+          onChangeHabitStateMode={setHabitStateMode}
+          enabledFeatures={enabledFeatures}
+          onToggleFeature={toggleFeature}
+          onGoHome={() => navigateTo('dashboard')}
+          onSwitchMonth={handleCreateOrOpenMonth}
+          onOpenTasks={() => setIsTasksOpen(true)}
+          onToggleFocus={() => setIsFocusOpen((o) => !o)}
+          onOpenJournal={() => handleOpenJournal(effectiveTodayDay)}
+          onOpenStats={() => setIsStatsOpen(true)}
+          onOpenCoach={() => navigateTo('ai-coach')}
+          onOpenArchive={() => setIsArchiveOpen(true)}
+          onOpenSync={() => setIsSyncModalOpen(true)}
+          onOpenStory={() => setIsStoryOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onExportBackup={handleExportBackup}
+          onRestoreBackup={handleRestoreBackup}
+          onNotify={showToast}
+          svgRef={svgRef}
+        />
+      )}
 
       {/* Main Desk Workspace */}
-      <main className="app-main">
+      <main className={`app-main ${activeRoute !== 'tracker' ? 'is-home-route' : ''}`}>
         {activeRoute !== 'tracker' ? (
-          <DashboardPage
-            state={state}
-            tasks={tasks}
-            archive={archive}
-            todayDate={todayDate}
-            cloudUser={cloudUser}
-            isOnline={isOnline}
-            colorPalette={prefs.colorPalette || 'classic'}
-            onOpenSheet={() => navigateTo('tracker')}
-            onOpenCoach={() => navigateTo('ai-coach')}
-            onOpenTasks={() => setIsTasksOpen(true)}
-            onOpenFocus={() => setIsFocusOpen(true)}
-            onOpenJournal={() => handleOpenJournal(effectiveTodayDay)}
-            onOpenStats={() => setIsStatsOpen(true)}
-            onOpenArchive={() => setIsArchiveOpen(true)}
-            onOpenStory={() => setIsStoryOpen(true)}
-            onOpenSync={() => setIsSyncModalOpen(true)}
-          />
+          <DashboardPage onOpenSheet={() => navigateTo('tracker')} />
         ) : (
           <>
             {/* Full A4 Landscape Sheet (Same on Desktop, Tablet & Mobile) */}
@@ -937,6 +916,9 @@ export default function App() {
                   hapticsEnabled={prefs.hapticsEnabled !== false}
                   deskTheme={prefs.deskTheme || 'light'}
                   colorPalette={prefs.colorPalette || 'classic'}
+                  habitStateMode={habitStateMode}
+                  showMoods={enabledFeatures.journal}
+                  showStickers={enabledFeatures.stickers}
                   todayDate={todayDate}
                   svgRef={svgRef}
                   onCellHover={setHoveredCell}
@@ -983,7 +965,9 @@ export default function App() {
                     {isCurrentMonthSheet && activeHabits.length > 0
                       ? ` · ${todayDoneCount}/${activeHabits.length} today ✓`
                       : ''}
-                    {' · Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️'}
+                    {habitStateMode === 'simple'
+                      ? ' · Click cell to toggle ✓'
+                      : ' · Click cell to cycle ✓ / ✕ / ❄️ · Right-click for ❄️'}
                   </span>
                 );
               })()}
@@ -1027,17 +1011,19 @@ export default function App() {
           </>
         )}
 
-        {/* Floating AI Habit Coach Button */}
-        <button
-          type="button"
-          onClick={() => navigateTo('ai-coach')}
-          className="no-print floating-coach-fab"
-          title="Open AI Habit Coach (/ai-coach)"
-          aria-label="Open AI Habit Coach"
-        >
-          <span aria-hidden="true">🤖</span>
-          <span>AI Coach</span>
-        </button>
+        {/* Floating AI Habit Coach Button (only on /tracker when AI Coach feature enabled) */}
+        {activeRoute === 'tracker' && enabledFeatures.aiCoach && (
+          <button
+            type="button"
+            onClick={() => navigateTo('ai-coach')}
+            className="no-print floating-coach-fab"
+            title="Open AI Habit Coach (/ai-coach)"
+            aria-label="Open AI Habit Coach"
+          >
+            <span aria-hidden="true">🤖</span>
+            <span>AI Coach</span>
+          </button>
+        )}
       </main>
 
       {/* Achievement Unlocked Banner */}
@@ -1278,9 +1264,9 @@ export default function App() {
         onTimerStatusChange={handleTimerStatusChange}
       />
 
-      {/* First-Run 3-Step Onboarding */}
+      {/* First-Run 3-Step Onboarding (shown on /tracker) */}
       <OnboardingModal
-        isOpen={isOnboardingOpen}
+        isOpen={isOnboardingOpen && activeRoute === 'tracker'}
         onClose={() => setIsOnboardingOpen(false)}
         state={state}
         setState={setState}
